@@ -1,17 +1,20 @@
 cff-version: 1.2.0
-message: "If you reference SwJob in academic or technical work, please cite it as below."
-title: "SwJob: In-Process SolidWorks 2024 Automation CLI & MCP Server for AI Agents"
+message: "If you use or benchmark SolidWorks Agent in robotics, CAD automation, or AI agent research, please cite it as below."
+title: "SolidWorks Agent: In-Process SolidWorks 2024 Automation CLI & MCP Server for AI Coding Agents"
 version: "1.1.0-beta.1"
 date-released: "2026-12-25"
 license: "PolyForm-Noncommercial-1.0.0"
-repository-code: "https://github.com/songchengtie/swjob"
+repository-code: "https://github.com/songchengtie/solidworks-agent"
 authors:
   - alias: "songchengtie"
 keywords:
   - solidworks
+  - solidworks-agent
+  - solidworks-mcp
   - cad-automation
   - mcp-server
   - ai-agents
+  - robocon
+  - robotics
   - parametric-cad
   - mechanical-engineering
-  - engineering-drawings
