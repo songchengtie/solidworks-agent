@@ -1,0 +1,25 @@
+Option Explicit
+Private Declare PtrSafe Function RunSwJob Lib "__ADAPTER__" (ByVal app As Object) As Long
+Sub main()
+    On Error GoTo Failed
+    Dim app As Object
+    Dim target As String
+    Dim detail As String
+    Dim status As Long
+    Dim handle As Integer
+    target = Environ$("SWJOB_ATTEMPT")
+    If Len(target) = 0 Then Exit Sub
+    Set app = Application.SldWorks
+    status = RunSwJob(app)
+    If status = 0 Then Exit Sub
+    detail = "Adapter status " & CStr(status)
+    GoTo ReportError
+Failed:
+    detail = CStr(Err.Number) & " " & Err.Description
+ReportError:
+    On Error Resume Next
+    handle = FreeFile
+    Open target & "\macro-error.txt" For Output As #handle
+    Print #handle, detail
+    Close #handle
+End Sub

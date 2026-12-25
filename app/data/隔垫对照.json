@@ -1,0 +1,838 @@
+{
+  "cad_release": "not_assessed",
+  "cases": {
+    "make-e7d52cd1a8a9d8b42399": {
+      "after_mate_errors": [],
+      "assembly": "十三届装配图.SLDASM",
+      "assembly_sketch_failures": 10,
+      "assembly_sketch_gate": "blocked",
+      "cad_release": "not_assessed",
+      "changed_pairs": [
+        {
+          "after_mm3": null,
+          "before_mm3": null,
+          "change": "unknown",
+          "delta_mm3": null,
+          "direct": false,
+          "pair": [
+            "12涡轮-1",
+            "1涡轮-1"
+          ]
+        },
+        {
+          "after_mm3": null,
+          "before_mm3": null,
+          "change": "unknown",
+          "delta_mm3": null,
+          "direct": false,
+          "pair": [
+            "15拨杆-1",
+            "18插销-1"
+          ]
+        },
+        {
+          "after_mm3": 172.21711494,
+          "before_mm3": 0,
+          "change": "added",
+          "delta_mm3": 172.21711494,
+          "direct": false,
+          "pair": [
+            "19紧锁螺母-1",
+            "20齿轮-2"
+          ]
+        }
+      ],
+      "clash_jobs": [
+        "clash-6e712a2c2eef6ef61e81",
+        "clash-653bb00ac907ab529293"
+      ],
+      "comparison_complete": false,
+      "context": "context-7d1994ea6eb81b7a63ab",
+      "job": "make-e7d52cd1a8a9d8b42399",
+      "mode": "read",
+      "moved": [
+        {
+          "component": "20齿轮-2",
+          "rotated": false,
+          "shift_mm": 0.40000000000000213,
+          "status": [
+            2,
+            2
+          ]
+        },
+        {
+          "component": "21隔垫-1",
+          "rotated": false,
+          "shift_mm": 0.20000000000000284,
+          "status": [
+            2,
+            2
+          ]
+        }
+      ],
+      "new_mate_errors": [],
+      "new_or_increased": [
+        {
+          "after_mm3": 172.21711494,
+          "before_mm3": 0,
+          "change": "added",
+          "delta_mm3": 172.21711494,
+          "direct": false,
+          "pair": [
+            "19紧锁螺母-1",
+            "20齿轮-2"
+          ]
+        }
+      ],
+      "new_reports_unconfirmed": [],
+      "occurrences": [
+        "21隔垫-1"
+      ],
+      "part_sketches": 2,
+      "prior_mate_errors": [],
+      "rebuilt": [
+        true,
+        true
+      ],
+      "recipe": "learn-b8d1a5725602c5b71254",
+      "reference": "D:\\国赛题数据集\\成图大赛资料超全（含模型参考）\\成图大赛资料超全（含模型参考）\\1-18模型参考\\第13届国赛\\21隔垫.SLDPRT",
+      "release_approved": false,
+      "reported_counts": [
+        26,
+        30
+      ],
+      "retained_count": 18,
+      "sample": "13_对照_仅厚10.4",
+      "scope": "仅当前配置与姿态，包含隐藏实体，不把重合面计入。比较原生干涉体积与交叠实体体积。非零交叠需核意图、过盈及柔性材料。未测行程。",
+      "source_job": "cg13-asm-1",
+      "static_interference": "overlap_observed",
+      "target_coverage_complete": true,
+      "target_pairs": [],
+      "targets_mm": {
+        "length": 10.4
+      },
+      "uncertain_pairs": [
+        [
+          "12涡轮-1",
+          "1涡轮-1"
+        ],
+        [
+          "15拨杆-1",
+          "18插销-1"
+        ]
+      ],
+      "unmeasured_instances": [],
+      "unresolved_after": [
+        {
+          "body_mm3": 15.811520883561567,
+          "centroid_mm": [
+            34.150580548957784,
+            -42.795952808719704,
+            235.59900569709478
+          ],
+          "ignored": false,
+          "names": [
+            "12涡轮-1",
+            "1涡轮-1"
+          ],
+          "possible": false,
+          "reasons": [
+            "volume_disagreement"
+          ],
+          "reported": 1.5811560324622272e-08,
+          "reported_mm3": 15.811560324622272
+        },
+        {
+          "body_mm3": 0.006663901722506078,
+          "centroid_mm": [
+            33.709638553608926,
+            5.164878539920485,
+            395.50000000024784
+          ],
+          "ignored": false,
+          "names": [
+            "15拨杆-1",
+            "18插销-1"
+          ],
+          "possible": false,
+          "reasons": [
+            "volume_disagreement"
+          ],
+          "reported": 6.658963984094715e-12,
+          "reported_mm3": 0.006658963984094715
+        }
+      ],
+      "unresolved_after_count": 2,
+      "unresolved_after_groups": [
+        {
+          "count": 1,
+          "names": [
+            "12涡轮-1",
+            "1涡轮-1"
+          ],
+          "reasons": [
+            "volume_disagreement"
+          ]
+        },
+        {
+          "count": 1,
+          "names": [
+            "15拨杆-1",
+            "18插销-1"
+          ],
+          "reasons": [
+            "volume_disagreement"
+          ]
+        }
+      ],
+      "unresolved_before": [
+        {
+          "body_mm3": 15.811520883563329,
+          "centroid_mm": [
+            34.15058054895767,
+            -42.79595280871938,
+            235.59900569709478
+          ],
+          "ignored": false,
+          "names": [
+            "12涡轮-1",
+            "1涡轮-1"
+          ],
+          "possible": false,
+          "reasons": [
+            "volume_disagreement"
+          ],
+          "reported": 1.581156032462176e-08,
+          "reported_mm3": 15.811560324621759
+        },
+        {
+          "body_mm3": 0.006663901722506078,
+          "centroid_mm": [
+            33.709638553608926,
+            5.164878539920485,
+            395.50000000024784
+          ],
+          "ignored": false,
+          "names": [
+            "15拨杆-1",
+            "18插销-1"
+          ],
+          "possible": false,
+          "reasons": [
+            "volume_disagreement"
+          ],
+          "reported": 6.658963984094715e-12,
+          "reported_mm3": 0.006658963984094715
+        }
+      ],
+      "unresolved_before_count": 2,
+      "unresolved_before_groups": [
+        {
+          "count": 1,
+          "names": [
+            "12涡轮-1",
+            "1涡轮-1"
+          ],
+          "reasons": [
+            "volume_disagreement"
+          ]
+        },
+        {
+          "count": 1,
+          "names": [
+            "15拨杆-1",
+            "18插销-1"
+          ],
+          "reasons": [
+            "volume_disagreement"
+          ]
+        }
+      ],
+      "verified_pairs": [
+        18,
+        19
+      ]
+    },
+    "make-e9b1b334bc11c3911ef5": {
+      "after_mate_errors": [],
+      "assembly": "十三届装配图.SLDASM",
+      "assembly_sketch_failures": 10,
+      "assembly_sketch_gate": "blocked",
+      "cad_release": "not_assessed",
+      "changed_pairs": [
+        {
+          "after_mm3": null,
+          "before_mm3": null,
+          "change": "unknown",
+          "delta_mm3": null,
+          "direct": false,
+          "pair": [
+            "12涡轮-1",
+            "1涡轮-1"
+          ]
+        },
+        {
+          "after_mm3": null,
+          "before_mm3": null,
+          "change": "unknown",
+          "delta_mm3": null,
+          "direct": false,
+          "pair": [
+            "15拨杆-1",
+            "18插销-1"
+          ]
+        }
+      ],
+      "clash_jobs": [
+        "clash-6e712a2c2eef6ef61e81",
+        "clash-1432063a6f4ecec5c77e"
+      ],
+      "comparison_complete": false,
+      "context": "context-b373e928c3fe5f4813bb",
+      "job": "make-e9b1b334bc11c3911ef5",
+      "mode": "read",
+      "moved": [],
+      "new_mate_errors": [],
+      "new_or_increased": [],
+      "new_reports_unconfirmed": [],
+      "occurrences": [
+        "21隔垫-1"
+      ],
+      "part_sketches": 2,
+      "prior_mate_errors": [],
+      "rebuilt": [
+        true,
+        true
+      ],
+      "recipe": "learn-b8d1a5725602c5b71254",
+      "reference": "D:\\国赛题数据集\\成图大赛资料超全（含模型参考）\\成图大赛资料超全（含模型参考）\\1-18模型参考\\第13届国赛\\21隔垫.SLDPRT",
+      "release_approved": false,
+      "reported_counts": [
+        26,
+        26
+      ],
+      "retained_count": 18,
+      "sample": "13_对照_仅横孔6.2",
+      "scope": "仅当前配置与姿态，包含隐藏实体，不把重合面计入。比较原生干涉体积与交叠实体体积。非零交叠需核意图、过盈及柔性材料。未测行程。",
+      "source_job": "cg13-asm-1",
+      "static_interference": "overlap_observed",
+      "target_coverage_complete": true,
+      "target_pairs": [],
+      "targets_mm": {
+        "cross_bore": 6.2
+      },
+      "uncertain_pairs": [
+        [
+          "12涡轮-1",
+          "1涡轮-1"
+        ],
+        [
+          "15拨杆-1",
+          "18插销-1"
+        ]
+      ],
+      "unmeasured_instances": [],
+      "unresolved_after": [
+        {
+          "body_mm3": 15.811520883561563,
+          "centroid_mm": [
+            34.150580548957784,
+            -42.7959528087197,
+            235.59900569709478
+          ],
+          "ignored": false,
+          "names": [
+            "12涡轮-1",
+            "1涡轮-1"
+          ],
+          "possible": false,
+          "reasons": [
+            "volume_disagreement"
+          ],
+          "reported": 1.5811560324621507e-08,
+          "reported_mm3": 15.811560324621507
+        },
+        {
+          "body_mm3": 0.006663901722506078,
+          "centroid_mm": [
+            33.709638553608926,
+            5.164878539920485,
+            395.50000000024784
+          ],
+          "ignored": false,
+          "names": [
+            "15拨杆-1",
+            "18插销-1"
+          ],
+          "possible": false,
+          "reasons": [
+            "volume_disagreement"
+          ],
+          "reported": 6.658963984094715e-12,
+          "reported_mm3": 0.006658963984094715
+        }
+      ],
+      "unresolved_after_count": 2,
+      "unresolved_after_groups": [
+        {
+          "count": 1,
+          "names": [
+            "12涡轮-1",
+            "1涡轮-1"
+          ],
+          "reasons": [
+            "volume_disagreement"
+          ]
+        },
+        {
+          "count": 1,
+          "names": [
+            "15拨杆-1",
+            "18插销-1"
+          ],
+          "reasons": [
+            "volume_disagreement"
+          ]
+        }
+      ],
+      "unresolved_before": [
+        {
+          "body_mm3": 15.811520883563329,
+          "centroid_mm": [
+            34.15058054895767,
+            -42.79595280871938,
+            235.59900569709478
+          ],
+          "ignored": false,
+          "names": [
+            "12涡轮-1",
+            "1涡轮-1"
+          ],
+          "possible": false,
+          "reasons": [
+            "volume_disagreement"
+          ],
+          "reported": 1.581156032462176e-08,
+          "reported_mm3": 15.811560324621759
+        },
+        {
+          "body_mm3": 0.006663901722506078,
+          "centroid_mm": [
+            33.709638553608926,
+            5.164878539920485,
+            395.50000000024784
+          ],
+          "ignored": false,
+          "names": [
+            "15拨杆-1",
+            "18插销-1"
+          ],
+          "possible": false,
+          "reasons": [
+            "volume_disagreement"
+          ],
+          "reported": 6.658963984094715e-12,
+          "reported_mm3": 0.006658963984094715
+        }
+      ],
+      "unresolved_before_count": 2,
+      "unresolved_before_groups": [
+        {
+          "count": 1,
+          "names": [
+            "12涡轮-1",
+            "1涡轮-1"
+          ],
+          "reasons": [
+            "volume_disagreement"
+          ]
+        },
+        {
+          "count": 1,
+          "names": [
+            "15拨杆-1",
+            "18插销-1"
+          ],
+          "reasons": [
+            "volume_disagreement"
+          ]
+        }
+      ],
+      "verified_pairs": [
+        18,
+        18
+      ]
+    }
+  },
+  "controls": [
+    {
+      "back_to_mm": 6,
+      "clash_job": "clash-653bb00ac907ab529293",
+      "cleared_errors": [],
+      "comparison_complete": false,
+      "introduced_in_control": [],
+      "job": "make-e7d52cd1a8a9d8b42399",
+      "keep_mm": {
+        "length": 10.4
+      },
+      "measured_effects_complete": true,
+      "motion_gone": [],
+      "no_longer_increased": [],
+      "remaining_errors": [],
+      "restore": "cross_bore",
+      "still_added_or_increased_count": 1,
+      "unverified": "仍有未核实的组件对。仅解释已核实的交叠增量。",
+      "unverified_effect_pairs": []
+    },
+    {
+      "back_to_mm": 10,
+      "clash_job": "clash-1432063a6f4ecec5c77e",
+      "cleared_errors": [],
+      "comparison_complete": false,
+      "introduced_in_control": [],
+      "job": "make-e9b1b334bc11c3911ef5",
+      "keep_mm": {
+        "cross_bore": 6.2
+      },
+      "measured_effects_complete": true,
+      "motion_gone": [
+        "20齿轮-2",
+        "21隔垫-1"
+      ],
+      "no_longer_increased": [
+        {
+          "before_mm3": 0,
+          "control_mm3": 0,
+          "pair": [
+            "19紧锁螺母-1",
+            "20齿轮-2"
+          ],
+          "requested_mm3": 172.21711494
+        }
+      ],
+      "remaining_errors": [],
+      "restore": "length",
+      "still_added_or_increased_count": 0,
+      "unverified": "仍有未核实的组件对。仅解释已核实的交叠增量。",
+      "unverified_effect_pairs": []
+    }
+  ],
+  "controls_complete": false,
+  "first_report_sha256": "2bd69b06128545ac320647fa27c18afa210b83a757fbd3e7d1bafb8b57324259",
+  "named_files": {
+    "cad_release": "not_assessed",
+    "files": [
+      {
+        "config": "默认",
+        "file": "13_对照_仅厚10.4_v0.5.1.SLDPRT",
+        "id": "make-e7d52cd1a8a9d8b42399",
+        "sha256": "1168ab9b497925fc9d345c8848f9dad601acd32a78ef61fd46a94f5ca3a19ef1",
+        "sketches": [
+          "草图20",
+          "草图21"
+        ],
+        "trials": 1
+      },
+      {
+        "config": "默认",
+        "file": "13_对照_仅横孔6.2_v0.5.1.SLDPRT",
+        "id": "make-e9b1b334bc11c3911ef5",
+        "sha256": "627ad74ea548483074b9b7f9348ed011ab2a2a3aca70868ede2115e2bc706af6",
+        "sketches": [
+          "草图20",
+          "草图21"
+        ],
+        "trials": 1
+      }
+    ],
+    "job": "specimens-v051-a",
+    "sketches": 4,
+    "trials": 2
+  },
+  "primary": "make-704652985be796408ef9",
+  "release_approved": false,
+  "runs": {
+    "clash-1432063a6f4ecec5c77e": {
+      "config": "默认",
+      "file": "十三届装配图.SLDASM",
+      "hits": 26,
+      "instances": 42,
+      "known_volume_rows": 24,
+      "observed_pairs": 19,
+      "original_options": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false
+      ],
+      "reasons": {
+        "volume_disagreement": 2
+      },
+      "report_sha256": "17656f9166468baf3a17d9de9024c011f31156ef0a1686de72425b5a85327250",
+      "restored": true,
+      "saved": false,
+      "unverified": 2
+    },
+    "clash-653bb00ac907ab529293": {
+      "config": "默认",
+      "file": "十三届装配图.SLDASM",
+      "hits": 30,
+      "instances": 42,
+      "known_volume_rows": 28,
+      "observed_pairs": 20,
+      "original_options": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false
+      ],
+      "reasons": {
+        "volume_disagreement": 2
+      },
+      "report_sha256": "686909e7f17b1adeaa0dac47f3eae75c4331b3a789ffd9a3c7aca6dd0873a280",
+      "restored": true,
+      "saved": false,
+      "unverified": 2
+    }
+  },
+  "sessions": {
+    "before_equals_after": true,
+    "clean": 11,
+    "environments": [
+      {
+        "ican": 1,
+        "options": [
+          true,
+          true,
+          false
+        ],
+        "sessions": 11,
+        "sw": "32.5.0"
+      }
+    ],
+    "fault_events": 0,
+    "job_ids": [
+      "clash-1432063a6f4ecec5c77e",
+      "clash-653bb00ac907ab529293",
+      "context-7d1994ea6eb81b7a63ab",
+      "context-b373e928c3fe5f4813bb",
+      "make-e7d52cd1a8a9d8b42399",
+      "make-e9b1b334bc11c3911ef5",
+      "post-e7d52cd1a8a9d8b42399",
+      "post-e9b1b334bc11c3911ef5",
+      "specimens-v051-a"
+    ],
+    "jobs": 9,
+    "open_docs_after_exit": 0,
+    "option_ids": [
+      10,
+      119,
+      372
+    ],
+    "prior_failures": []
+  },
+  "variants": {
+    "make-e7d52cd1a8a9d8b42399": {
+      "assembly": {
+        "added": [],
+        "after": [],
+        "axis_conflicts": [
+          {
+            "after": {
+              "offset_mm": 0.0001785,
+              "state": "offset"
+            },
+            "assembly": "十三届装配图.SLDASM",
+            "before": {
+              "offset_mm": 0.0001785,
+              "state": "offset"
+            },
+            "changed": false,
+            "config": "默认",
+            "mate": "同心40"
+          }
+        ],
+        "before": [],
+        "direct_mates": 3,
+        "impact": "review",
+        "instances": [
+          "21隔垫-1"
+        ],
+        "job": "context-7d1994ea6eb81b7a63ab",
+        "mobility_review": 35,
+        "moved_or_status": [
+          {
+            "component": "20齿轮-2",
+            "rotated": false,
+            "shift_mm": 0.40000000000000213,
+            "status": [
+              2,
+              2
+            ]
+          },
+          {
+            "component": "21隔垫-1",
+            "rotated": false,
+            "shift_mm": 0.20000000000000284,
+            "status": [
+              2,
+              2
+            ]
+          }
+        ],
+        "read_issues": [
+          1,
+          1
+        ],
+        "rebuild": [
+          true,
+          true
+        ],
+        "root": "十三届装配图.SLDASM",
+        "sketch_failures": 10,
+        "sketch_gate": "blocked",
+        "source_files": 29,
+        "source_job": "cg13-asm-1",
+        "static_gate": "blocked",
+        "unmeasured_axes": 2,
+        "warnings": 0
+      },
+      "cold_reopen": "verified",
+      "edits": [
+        {
+          "from": 10,
+          "name": "D1@凸台-拉伸7",
+          "to": 10.4,
+          "unit": "mm"
+        }
+      ],
+      "forward_trials": 1,
+      "id": "make-e7d52cd1a8a9d8b42399",
+      "learn": "learn-b8d1a5725602c5b71254",
+      "observed_box_mm": [
+        10.4,
+        90.00000000000001,
+        90.00000000000001
+      ],
+      "post": "post-e7d52cd1a8a9d8b42399",
+      "reverse_trials": 1,
+      "sha256": "1168ab9b497925fc9d345c8848f9dad601acd32a78ef61fd46a94f5ca3a19ef1",
+      "sketches": [
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图20",
+          "parent": "凸台-拉伸7",
+          "status": 3
+        },
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图21",
+          "parent": "切除-拉伸9",
+          "status": 3
+        }
+      ],
+      "source_sha256": "05603094e36485e210128b30e32856afa830252c289e0c342228181f6cb9ae5e",
+      "targets_mm": {
+        "length": 10.4
+      },
+      "volume_mm3": 20003.98473160526
+    },
+    "make-e9b1b334bc11c3911ef5": {
+      "assembly": {
+        "added": [],
+        "after": [],
+        "axis_conflicts": [
+          {
+            "after": {
+              "offset_mm": 0.0001785,
+              "state": "offset"
+            },
+            "assembly": "十三届装配图.SLDASM",
+            "before": {
+              "offset_mm": 0.0001785,
+              "state": "offset"
+            },
+            "changed": false,
+            "config": "默认",
+            "mate": "同心40"
+          }
+        ],
+        "before": [],
+        "direct_mates": 3,
+        "impact": "review",
+        "instances": [
+          "21隔垫-1"
+        ],
+        "job": "context-b373e928c3fe5f4813bb",
+        "mobility_review": 35,
+        "moved_or_status": [],
+        "read_issues": [
+          1,
+          1
+        ],
+        "rebuild": [
+          true,
+          true
+        ],
+        "root": "十三届装配图.SLDASM",
+        "sketch_failures": 10,
+        "sketch_gate": "blocked",
+        "source_files": 29,
+        "source_job": "cg13-asm-1",
+        "static_gate": "blocked",
+        "unmeasured_axes": 2,
+        "warnings": 0
+      },
+      "cold_reopen": "verified",
+      "edits": [
+        {
+          "from": 6,
+          "name": "D1@草图21",
+          "to": 6.2,
+          "unit": "mm"
+        }
+      ],
+      "forward_trials": 1,
+      "id": "make-e9b1b334bc11c3911ef5",
+      "learn": "learn-b8d1a5725602c5b71254",
+      "observed_box_mm": [
+        10,
+        90.00000000000001,
+        90.00000000000001
+      ],
+      "post": "post-e9b1b334bc11c3911ef5",
+      "reverse_trials": 1,
+      "sha256": "627ad74ea548483074b9b7f9348ed011ab2a2a3aca70868ede2115e2bc706af6",
+      "sketches": [
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图20",
+          "parent": "凸台-拉伸7",
+          "status": 3
+        },
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图21",
+          "parent": "切除-拉伸9",
+          "status": 3
+        }
+      ],
+      "source_sha256": "05603094e36485e210128b30e32856afa830252c289e0c342228181f6cb9ae5e",
+      "targets_mm": {
+        "cross_bore": 6.2
+      },
+      "volume_mm3": 19212.050251395995
+    }
+  },
+  "version": "0.5.1"
+}

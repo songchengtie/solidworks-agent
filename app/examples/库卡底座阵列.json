@@ -1,0 +1,24 @@
+{
+  "op": "pattern",
+  "action": "read",
+  "origin": "库卡/底座.SLDASM",
+  "file": "底座.SLDASM",
+  "config": "默认",
+  "sha256": "53ddb6ddccfc1d00fb591bdeb65297e2f0f1da0cfc9ee3277a003d8fd6d47c03",
+  "carrier_sha256": "40f73fb39199fb3eb2fd6f330d768fc09dfa8a2d1d084d0b28a95c89bd89272f",
+  "linear": "局部线性阵列1",
+  "mirror": "镜向零部件3",
+  "seed": "复件 内六角圆柱头螺钉 M12x45^底座-9",
+  "count": 3,
+  "spacing_mm": 175,
+  "trial_mm": 175.2,
+  "fit": {
+    "carrier": "chx-3箱体底座2.SLDPRT",
+    "feature": "切除-拉伸1",
+    "bore_mm": 16,
+    "shaft": "复件 内六角圆柱头螺钉 M12x45^底座.SLDPRT",
+    "shaft_mm": 12,
+    "seat_radius_mm": 8.4,
+    "expected": 6
+  }
+}

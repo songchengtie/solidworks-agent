@@ -1,0 +1,336 @@
+"""Read sealed jobs. A catalog holds pointers, never copied CAD or mutable geometric answers."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from functools import lru_cache
+
+from perception import View
+from atlas import VERSION, page
+import snapshot as snap
+from snapshot import ensure, encode, sha, unjson
+from swplan import Job, check_id, command, query
+
+HERE = Path(__file__).resolve().parent
+HOME = Path(os.environ.get("SWASM_HOME", os.path.join(os.environ.get("LOCALAPPDATA", "."), "SwJob", "asm"))).resolve()
+EXE = HERE / "bin" / "swjob.exe"
+CORE = HERE / "bin" / "SwJob.Core.dll"
+CATALOG = HOME / "maps"
+
+
+def sealed(st, exe=EXE):
+    session = st["session"]
+    addin = session["addin"]
+    ensure(
+        st["engine"] == "inproc"
+        and session["exit"] == "clean"
+        and session["doc_count"] == 0
+        and session["frame_restored"]
+        and session["cwd_restored"]
+        and session["options_before"] == session["options_after"]
+        and addin["before"] == addin["restored"] == addin["after_exit"],
+        "需要正常退出、零残留文档且恢复设置",
+    )
+    ensure(
+        st["runtime"]["core"] == sha(exe.with_name("SwJob.Core.dll").read_bytes())
+        and st["runtime"]["cli"] == sha(exe.read_bytes())
+        and all(
+            st["runtime"][name] == sha(exe.with_name(name).read_bytes())
+            for name in ("SwJob.Adapter.dll", "SwJob.swb")
+        ),
+        "采集器版本不符，请用本版重新采集，旧记录留在原工位",
+    )
+
+
+def state(job):
+    return snap.state(check_id(job))
+
+
+@lru_cache(maxsize=64)
+def validated_state(job, base, digest):
+    st, d, h = state(job)
+    ensure(h == digest and base == snap.HOME, "读取期间工位已变化")
+    return st, d, h
+
+
+def read_state(job):
+    raw = (snap.HOME / "jobs" / check_id(job) / "state.json").read_bytes()
+    return validated_state(job, snap.HOME, sha(raw))
+
+
+def freeze(path, data):
+    path.parent.mkdir(exist_ok=True, parents=True)
+    raw = (encode(data) + "\n").encode("utf8")
+    if path.exists():
+        ensure(path.read_bytes() == raw, "已有不同记录，保留原证据，请使用新任务号 " + path.name)
+        return
+    with path.open("xb") as f:
+        f.write(raw)
+
+
+def capture(job, source, file, config, execute=False):
+    path = HOME / "plans" / (check_id(job) + ".json")
+    ensure(config and config.strip() and file.lower().endswith(".sldasm"), "请指定总装文件和配置")
+    step = Job(job, source).trace(file, config=config, all_loaded=True, mates=True, diagnostic=True)
+    result = submit(step, path, execute)
+    if execute:
+        return register(job)
+    return result
+
+
+def capture_incremental(job, base_job, source, execute=False, rebuild="auto"):
+    """Incrementally recapture an assembly reusing unchanged document/mate records from a sealed base_job."""
+    from incremental6 import source_delta
+
+    st_base, folder_base, _ = pointer(base_job)
+    sealed(st_base)
+    req_base = snap.load(st_base, folder_base, "request.json")
+    inputs_base = snap.load(st_base, folder_base, "input.json")
+    step0 = req_base["steps"][0]
+    file = step0["file"]
+    config = step0["config"]
+    base_trace = (folder_base / "trace-1.json").resolve(strict=True)
+    delta = source_delta(inputs_base, source)
+    if delta["mode"] == "reuse_unchanged":
+        return dict(mode="reuse_unchanged", base_job=base_job, file=file, config=config, delta=delta)
+    path = HOME / "plans" / (check_id(job) + ".json")
+    step = Job(job, source).trace(
+        file,
+        config=config,
+        all_loaded=True,
+        mates=True,
+        diagnostic=True,
+        rebuild=rebuild,
+        base_trace=base_trace,
+    )
+    result = submit(step, path, execute)
+    if execute:
+        reg = register(job)
+        st_new, folder_new, _ = pointer(job)
+        t_new = snap.load(st_new, folder_new, "trace-1.json")
+        return dict(reg, base_job=base_job, delta=delta, incremental=t_new.get("incremental"), timing=t_new.get("timing"))
+    return dict(result, base_job=base_job, delta=delta)
+
+
+def capture_ready(info):
+    """Return whether a read-only trace may start beside an existing SW PID."""
+    return bool(info.get("inproc_ready") and info.get("lock_state") == "free")
+
+
+def submit(step, path, execute, exe=EXE):
+    job = step.data["id"]
+    folder = Path(step.data["source"])
+    ensure(
+        not path.resolve().is_relative_to(folder) and not CATALOG.is_relative_to(folder),
+        "工位必须设在参考目录之外",
+    )
+    ensure(not (snap.HOME / "jobs" / job).exists(), "任务号已存在。成功任务可 register，失败任务先核对记录")
+    p = step.submit(path, exe=exe)
+    op = step.data["steps"][0]["op"]
+    ensure(
+        p["exit_code"] == 0 and not p["cold_reopen"] and p["planned_writes"] == [] and p["steps"] == [op],
+        p.get("error", "必须是单步只读检查"),
+    )
+    if not execute:
+        return dict(
+            mode="plan", **{k: p[k] for k in ("id", "files", "bytes", "steps", "planned_writes", "sha256")}
+        )
+    info = command("doctor", exe=exe)
+    # Assembly capture is a single read-only trace. An existing SolidWorks PID
+    # does not by itself prove that this isolated job is busy. The worker and
+    # the legacy entry have both run cleanly with the resident PID, so gate on
+    # bridge and legacy-lock readiness instead of PID count.
+    ensure(capture_ready(info), "锁占用或本机桥未就绪，本次不提交")
+    st = command("run", path, exe=exe)
+    ensure(
+        st["exit_code"] == 0 and st["state"] == "succeeded" and st["hash"] == p["sha256"],
+        {"id": job, "state": st.get("state"), "error": st.get("error")},
+    )
+    return st
+
+
+def verified(job, expected=None):
+    # Reuse the older trace validator with its source/current and output/rehash checks.
+    t, digest, meta, inputs = snap.verified_trace(job, expected)
+    st, folder, h = state(job)
+    sealed(st)
+    ensure(digest == h and st["record_hashes"]["trace-1.json"] == meta["trace_sha"], "任务在验证中变更")
+    request = snap.load(st, folder, "request.json")
+    ensure(
+        len(request["steps"]) == 1
+        and request["steps"][0]["config"] == t["config"]
+        and t["file"] == request["steps"][0]["file"],
+        "总装或配置不一致",
+    )
+    ensure(
+        meta["root"].lower().endswith(".sldasm")
+        and t["scopes"]["full_mates"]
+        and t["scopes"]["all_loaded"],
+        "需要完整装配体记录",
+    )
+    return t, digest, meta, inputs
+
+
+def register(job):
+    t, h, meta, inputs = verified(job)
+    v = View(t, meta)
+    ensure(v.instances, "没有可识别的组件")
+    stamp = dict(job=job, trace_sha=meta["trace_sha"], state_sha=h, schema=VERSION)
+    freeze(CATALOG / (job + ".json"), stamp)
+    return dict(mode="registered", current_files=len(inputs), source_verified=True, **v.summary(limit=4))
+
+
+def pointer(job):
+    p = CATALOG / (check_id(job) + ".json")
+    if not p.is_file():
+        raise ValueError("此装配未登记。先查 list，已有完整采集可用 register " + job)
+    stamp = unjson(p.read_bytes())
+    ensure(stamp["job"] == job and stamp["schema"] == VERSION, "装配索引和当前版本不一致")
+    st, d, h = read_state(job)
+    ensure(
+        stamp["state_sha"] == h
+        and stamp["trace_sha"] == st["record_hashes"]["trace-1.json"]
+        and st["session"]["exit"] == "clean",
+        "采集记录发生变化",
+    )
+    return st, d, h
+
+
+def signature(path):
+    s = path.stat()
+    return path.as_posix(), s.st_size, s.st_mtime_ns, s.st_ctime_ns, s.st_ino
+
+
+def pair_files(job):
+    folder = HOME / "pairs" / job
+    if not folder.exists():
+        return ()
+    rows = []
+    for item in sorted(folder.glob("*.json")):
+        key = check_id(item.stem)
+        _, d, h = read_state(key)
+        rows.append((key, h, signature(item), signature(d / "pairs-1.json")))
+    return tuple(rows)
+
+
+@lru_cache(maxsize=5)
+def _load(job, h, revision, paired, scan):
+    st, d, h2 = pointer(job)
+    ensure(h2 == h, "登记记录已经变化")
+    sealed(st)
+    t = snap.load(st, d, "trace-1.json")
+    meta = dict(job=job, at=st["at"], trace_sha=st["record_hashes"]["trace-1.json"])
+    view = View(t, meta)
+    if paired:
+        from pairs6 import attach
+
+        inputs = snap.load(st, d, "input.json")
+        for key, expected, _, _ in paired:
+            attach(view, key, expected, inputs, st["runtime"]["sw"])
+    import clash6
+
+    if scan:
+        clash6.attach(view, scan)
+    ensure(
+        signature(d / "trace-1.json") == revision
+        and state(job)[2] == h
+        and pair_files(job) == paired
+        and clash6.pointer(job) == scan,
+        "读取期间记录有变化，请重新读取",
+    )
+    return view
+
+
+def opened(job):
+    import clash6
+
+    _, d, h = pointer(job)
+    return _load(job, h, signature(d / "trace-1.json"), pair_files(job), clash6.pointer(job))
+
+
+def current(job):
+    import clash6
+    import pairs6
+    import shape6
+
+    _, folder, h = pointer(job)
+    revision = signature(folder / "trace-1.json")
+    paired = pair_files(job)
+    scan = clash6.pointer(job)
+    view = opened(job)
+    shape = shape6.pointer(view)
+    t, _, meta, inputs = verified(job, h)
+    ensure(view.seed == meta["trace_sha"], "快照与复核不符")
+    seen = []
+    for key, old, _, _ in paired:
+        native_status(key, len(inputs))
+        record = unjson((HOME / "pairs" / job / (key + ".json")).read_bytes())
+        ensure(record == dict(job=key, state_sha=old, trace_sha=view.seed), "配对记录与快照不符")
+        pairs6.check_report(view, key, old, inputs, meta["sw"])
+        seen.append(key)
+    if scan:
+        record = clash6.verify_link(job, scan[0])
+        ensure(unjson(clash6.path(job).read_bytes()) == record, "干涉记录与快照不符")
+    shapes = shape6.verify(view, inputs, shape)
+    ensure(
+        pointer(job)[2] == h
+        and signature(folder / "trace-1.json") == revision
+        and pair_files(job) == paired
+        and clash6.pointer(job) == scan
+        and seen == view.pair_jobs
+        and (view.scan or {}).get("job") == (scan[0] if scan else None),
+        "复核期间证据有变化，请重新复核",
+    )
+    return dict(
+        job=job,
+        snapshot=view.seed[:16],
+        source_checked_now=True,
+        files=len(inputs),
+        trace_sha=meta["trace_sha"],
+        manifest=meta["manifest"],
+        shapes=shapes,
+        pair_jobs=seen,
+        clash_job=(view.scan or {}).get("job"),
+        cad_release="not_assessed",
+        rebuilt=t["rebuilt"],
+        meaning="已核源文件、工位副本和证据摘要。没有启动 SW 或重新求解。",
+    )
+
+
+def native_status(key, expected, exe=EXE):
+    status = query(key, "steps", current=True, rehash=True, exe=exe)
+    ensure(
+        status["exit_code"] == 0
+        and not status.get("unsealed_records")
+        and status["checked_inputs"] == status["checked_files"] == expected,
+        status.get("error", "工位文件数或摘要不一致"),
+    )
+
+
+def listing(offset=0, limit=8, text=""):
+    rows = []
+    for p in sorted(CATALOG.glob("*.json")):
+        try:
+            st, d, _ = pointer(p.stem)
+            req = snap.load(st, d, "request.json")
+            r = req["steps"][0]
+            folder = Path(req["source"]).name
+            if not all(
+                k.casefold() in " ".join((p.stem, folder, r["file"], r["config"])).casefold()
+                for k in text.split()
+            ):
+                continue
+            rows.append(
+                dict(
+                    job=p.stem,
+                    folder_hint=folder,
+                    file=r["file"],
+                    config=r["config"],
+                    at=st["at"],
+                    snapshot=st["record_hashes"]["trace-1.json"][:16],
+                )
+            )
+        except (ValueError, OSError, KeyError, TypeError, IndexError):
+            rows.append(dict(job=p.stem, unavailable=True))
+    return dict(source_checked_now=False, **page(rows, offset, limit))

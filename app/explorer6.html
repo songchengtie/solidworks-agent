@@ -1,0 +1,188 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>SwModel 装配定位</title>
+<style>
+:root{--ink:#163447;--slate:#526d7c;--line:#d8e3e8;--a:#006f69;--mint:#e5f5f1;--paper:#f7fafb;--orange:#a1471a}
+*{box-sizing:border-box}body{margin:0;background:#edf3f5;color:var(--ink);font:14px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif}button,input,select{font:inherit;color:inherit}
+button{background:#fff;border:1px solid var(--line);border-radius:7px;padding:7px 13px;cursor:pointer;transition:background .15s}button:hover{background:#e9f1f4}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #49aaa9;outline-offset:1px}
+small,.muted{color:var(--slate);font-size:12px}b,strong{font-weight:650}button[aria-pressed=true],button.action{background:var(--a);border-color:var(--a);color:white}
+header{display:flex;align-items:center;height:78px;gap:21px;padding:0 25px;border-bottom:1px solid var(--line);background:white}header .brand{display:flex;align-items:center;gap:11px;font:700 22px "Segoe UI",sans-serif;letter-spacing:-.6px}
+header .summary{border-left:1px solid var(--line);padding-left:22px;flex:1;min-width:0}
+header .summary strong{font-size:16px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;display:block}
+header code,.tag{color:var(--a);font:600 12px Consolas,monospace;background:var(--mint);padding:6px 9px;border-radius:6px}
+.wrap{display:grid;grid-template-columns:minmax(244px,20vw) minmax(0,1fr) minmax(292px,23vw);height:calc(100dvh - 78px);min-height:620px}
+aside,.viewer{display:flex;flex-direction:column;min-width:0;min-height:0;background:white}
+aside{border-right:1px solid var(--line)}aside.right{border-left:1px solid var(--line);border-right:none;overflow:auto;padding:22px 20px 16px}aside h2{margin:0 0 10px;font-size:17px}
+.tools{padding:20px 17px 12px;border-bottom:1px solid var(--line)}.tools input,.tools select{appearance:auto;width:100%;border:1px solid #cbdbe1;background:#f9fbfc;border-radius:7px;font-size:13px;padding:9px 10px;margin-bottom:9px}#count{display:flex;align-items:center;justify-content:space-between;font-variant-numeric:tabular-nums}
+#list{min-height:0;overflow:auto;padding:6px 8px 18px;flex:1}.line{display:block;width:100%;text-align:left;border:1px solid transparent;border-radius:7px;padding:10px 11px;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.line span,.line strong{display:block}.line span{color:var(--slate);font-size:11px;margin-top:4px}.line.on{background:var(--mint);border-color:#abd6cf;color:#065e5a}.line+.line{margin-top:2px}.line strong{font-weight:550}.line.risk span{color:var(--orange)}
+.viewer{background:var(--paper)}.topbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:16px 16px 5px}
+.segment{display:flex;gap:4px;padding:3px;border-radius:9px;background:white;border:1px solid var(--line)}.segment button{border:none;padding:6px 10px;border-radius:6px;font-size:13px;white-space:nowrap}
+#stage{position:relative;flex:1;overflow:hidden;min-height:250px;cursor:crosshair;touch-action:none;user-select:none}
+#plot{position:absolute;transform-origin:left top}#tip{display:none;pointer-events:none;position:absolute;background:#123346f0;color:white;padding:8px 12px;border-radius:6px;max-width:290px;overflow-wrap:anywhere;font-size:12px;z-index:5}
+#status{min-height:39px;border-top:1px solid var(--line);padding:10px 18px;font-size:12px;color:var(--slate)}
+#guide{font-size:12px;padding:8px 19px;color:var(--slate);display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;background:#eb7936;margin:0 0 0 4px}.dot.teal{background:#139b90}
+#stats{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0 16px}.stat{background:var(--paper);border-radius:8px;padding:13px 12px}.stat b{display:block;font-size:23px;letter-spacing:-.5px;line-height:1.2;margin-bottom:7px;color:#123c51}
+h3{font-size:14px;margin:16px 0 8px}h2{overflow-wrap:anywhere}#info{overflow-wrap:anywhere}#info p{margin:7px 0 12px}#info .name{font-size:16px;line-height:1.6;font-weight:650;margin:6px 0 16px}
+.note{border-left:3px solid #5a91a2;padding:10px 12px;background:#edf5f8;font-size:12px;margin:14px 0}.note.alert{border-color:#e5a372;background:#fff5e8;color:#854018}
+.kv{display:flex;justify-content:space-between;border-bottom:1px solid #e9eff2;gap:14px;padding:7px 0;font-size:13px}.kv b{font-weight:600;text-align:right}.kv span{color:var(--slate);flex-shrink:0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0;background:#eff5f6;padding:10px;border-radius:7px;font:12px/1.55 Consolas,"Microsoft YaHei",monospace}
+.ctrl{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0 14px}.ctrl button{font-size:12px;padding:7px 11px}.right .line{border-color:#e2ebee;margin-bottom:6px}
+footer{margin-top:auto;padding-top:16px;font-size:11px;color:#627985}#selectTip{position:absolute;top:10px;left:18px;z-index:1;max-width:88%;pointer-events:none;font-size:12px;color:#185667;padding:5px 8px;background:#ffffffe8;border-radius:5px}#selectTip:empty{display:none}#pin{display:none;position:absolute;pointer-events:none;width:32px;height:32px;border-radius:50%;border:2px solid #f06b23;box-shadow:0 0 0 2px #fff,0 0 0 4px #f06b2366;transform:translate(-50%,-50%);background:transparent}
+@media(max-width:1050px){.wrap{grid-template-columns:215px 1fr 265px}.topbar{padding:10px 8px}.segment button{padding:5px 7px}.right{padding:15px!important}}
+@media(max-width:800px){header{height:auto;padding:12px 14px;gap:12px}header .brand{font-size:16px}header .summary{padding-left:12px}header .summary strong{font-size:12px}header code{display:none}.wrap{display:grid;grid-template-columns:minmax(0,1fr);height:auto}.viewer{grid-row:1;height:65svh;min-height:440px}.right{grid-row:2;border-top:1px solid var(--line)}.browser{grid-row:3;height:68vh;border-top:1px solid var(--line)}#stats{grid-template-columns:repeat(4,minmax(0,1fr))}.stat{padding:9px}.stat b{font-size:18px}.segment button{font-size:12px}}
+</style></head>
+<body>
+<header><div class="brand"><svg width="33" height="34" viewBox="0 0 34 36" aria-hidden="true"><path fill="#149989" d="M17 1 33 10 17 19 1 10Z"/><path fill="#0b465b" d="M1 12 16 21 16 35 1 26Z"/><path fill="#2a7383" d="M33 12 18 21 18 35 33 26Z"/></svg>SwModel</div><div class="summary"><strong id="title"></strong><small id="subtitle"></small></div><code id="job"></code></header>
+<main class="wrap"><aside class="browser"><div class="tools"><h2>查找零件</h2><input type="search" id="q" placeholder="搜文件、位置或编号" aria-label="搜索零件"><select id="group" aria-label="所属模块"></select><small id="count"></small></div><div id="list"></div></aside>
+<section class="viewer"><div class="topbar"><nav class="segment" id="angles" aria-label="视角"></nav><div class="segment"><button id="locate" hidden>定位</button><button id="minus" aria-label="缩小">−</button><button id="reset">适应窗口</button><button id="plus" aria-label="放大">＋</button></div></div>
+<div id="stage"><canvas id="plot" width="1272" height="994" aria-label="点选一个可见零件"></canvas><div id="pin"></div><span id="selectTip"></span><div id="tip"></div></div>
+<div id="guide"><i class="dot"></i>所选位置<i class="dot teal"></i>同一文件的其他位置<span>· 滚轮缩放，拖动平移，Esc 清除选择</span></div><div id="status" role="status">正在解码本地视图</div></section>
+<aside class="right"><div id="info"></div><footer>只读快照，仅供内部核对。遮挡、简化螺纹与静态测量不能代替运动、强度或制造验收。</footer></aside>
+</main>
+<script type="application/json" id="blob">__SW_SNAPSHOT__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), D=JSON.parse($("blob").textContent),P=D.parts,views=D.angles, list=$("list"), stage=$("stage"),canvas=$("plot"),ctx=canvas.getContext("2d",{willReadFrequently:true}),info=$("info"),num=v=>v.toLocaleString("zh-CN"), leaf=n=>n.name.split("/").pop(), npx=1272*994;
+const tag=(parent,kind,text,cls="")=>{const el=document.createElement(kind);el.textContent=text;el.className=cls;parent.append(el);return el;};
+const button=(parent,text,fn,cls="")=>{const el=tag(parent,"button",text,cls);el.onclick=fn;return el};
+const idx=P.map((_,i)=>i).slice(1),title=D.file.replace(/\.sldasm$/i,""), groups=new Map(),same=new Map();
+const norm=s=>s.normalize("NFKC").toLowerCase().replace(/[×*]/g,"x");
+idx.forEach(i=>{let n=P[i];n.search=norm([n.name,n.ref,n.cfg,n.id].join(" "));groups.set(n.group,1+(groups.get(n.group)||0));if(!same.has(n.ref))same.set(n.ref,[]);same.get(n.ref).push(i)});
+document.title=title+" · SwModel";$("title").textContent=title;$("subtitle").textContent="配置 "+D.config+"　/　"+D.at.slice(0,10)+"　/　"+D.stamp;$("job").textContent=D.job+" · v"+D.version;
+tag($("group"),"option","全部模块").value="";for(const [g,c] of [...groups].sort((a,b)=>b[1]-a[1]))tag($("group"),"option",g+"  ("+c+")").value=g;
+let position=null,angle=0,chosen=0,owner=null,borders=null,picture=null,zoom=1,tx=0,ty=0,fit=1,drag=null,ticket=0,limit=64,filtered=[],lastPick=null;
+function place(){
+  fit=Math.min(stage.clientWidth/1272,stage.clientHeight/994);
+  const w=1272*fit*zoom,h=994*fit*zoom,mx=Math.max(0,(w-stage.clientWidth)*.5+61),my=Math.max(0,(h-stage.clientHeight)*.5+61);
+  tx=Math.max(-mx,Math.min(mx,tx));ty=Math.max(-my,Math.min(my,ty));
+  Object.assign(canvas.style,{width:w+"px",height:h+"px",left:(stage.clientWidth-w)*.5+tx+"px",top:(stage.clientHeight-h)*.5+ty+"px"});
+  $("locate").hidden=!position;
+  const pin=$("pin");pin.style.display=position&&position.small?"block":"none";
+  if(position){pin.style.left=((stage.clientWidth-w)*.5+tx+(position.x+.5)*fit*zoom)+"px";pin.style.top=((stage.clientHeight-h)*.5+ty+(position.y+.5)*fit*zoom)+"px"}
+  $("reset").textContent=zoom===1?"适应窗口":Math.round(zoom*100)+"%";
+}
+function magnify(r,x=0,y=0){let m=Math.min(8,Math.max(1,zoom*r))/zoom;zoom*=m;tx=(tx-x)*m+x;ty=(ty-y)*m+y;if(zoom<=1.00001){zoom=1;tx=ty=0}place()}
+$("locate").onclick=()=>{if(!position)return;zoom=position.small?5:2;tx=(635.5-position.x)*fit*zoom;ty=(496.5-position.y)*fit*zoom;place()};
+$("reset").onclick=()=>{zoom=1;tx=ty=0;place()};$("plus").onclick=()=>magnify(1.4);$("minus").onclick=()=>magnify(1/1.4);
+stage.addEventListener("wheel",e=>{e.preventDefault();const s=stage.getBoundingClientRect();magnify(e.deltaY<0?1.16:1/1.16,e.clientX-s.left-s.width/2,e.clientY-s.top-s.height/2)},{passive:false});
+new ResizeObserver(place).observe(stage);
+function paint(){
+ if(!picture||!owner)return;
+ ctx.putImageData(picture,0,0);$("selectTip").textContent="";position=null;
+ if(!chosen){place();return}
+ const raw=ctx.getImageData(0,0,1272,994),rgba=raw.data, colors=new Uint8Array(P.length);let visible=0,sx=0,sy=0;
+ for(let j of same.get(P[chosen].ref))colors[j]=1;colors[chosen]=2;
+ for(let k=0;k<npx;k++){
+  const id=owner[k],c=colors[id];if(!id)continue;
+  let t=k*4;if(c){const a=c===2;if(a){visible++;sx+=k%1272;sy+=Math.floor(k/1272)}const fg=a?[240,115,39]:[16,158,141];for(let j=0;j<3;j++)rgba[t+j]=rgba[t+j]*.18+fg[j]*.82}
+  else for(let j=0;j<3;j++)rgba[t+j]=rgba[t+j]*.49+124;
+ }
+ ctx.putImageData(raw,0,0);
+ if(visible){
+  let x=sx/visible,y=sy/visible,d=Infinity;
+  for(let k=0;k<npx;k++)if(owner[k]===chosen){let dx=k%1272-x,dy=Math.floor(k/1272)-y,dd=dx*dx+dy*dy;if(dd<d){d=dd;position={x:k%1272,y:Math.floor(k/1272),small:visible<1200}}}
+ }
+ place();
+ $("selectTip").textContent=visible?"可见位置　"+leaf(P[chosen]):P[chosen].covered?"当前视角未见所选件，可换向或用 render 单独查看":"该位置没有已核网格。";
+}
+async function change(k){
+ const t=++ticket;angle=k;owner=null;lastPick=null;$("status").textContent="解码中…";
+ for(const [i,btn] of [...$("angles").children].entries())btn.setAttribute("aria-pressed",i===k?"true":"false");
+ const images=await Promise.all([views[k].image,views[k].mask].map(async src=>{let img=new Image();img.src=src;await img.decode();return img}));
+ if(t!==ticket)return;
+ ctx.drawImage(images[0],0,0);picture=ctx.getImageData(0,0,1272,994);
+ ctx.drawImage(images[1],0,0);const mask=ctx.getImageData(0,0,1272,994).data;owner=new Uint32Array(npx);borders=new Uint8Array(npx);
+ for(let i=0;i<npx;i++){let j=4*i;owner[i]=mask[j]+256*mask[j+1]+65536*(mask[j+2]&63);borders[i]=mask[j+2]&64}
+ zoom=1;tx=ty=0;place();paint();show();
+ $("status").textContent="点选可见零件，获取对应的安装位置。显示网格覆盖 "+num(D.shown)+" / "+num(idx.length)+" 处。";
+ document.documentElement.dataset.loaded=String(k);
+}
+const labels=["斜视","反向","正视","俯视"];labels.forEach((s,i)=>button($("angles"),s,()=>change(i)));
+function listEntry(box,i,subtitle,extra=""){
+ let n=P[i];let row=button(box,"",()=>select(i),"line "+extra);row.dataset.n=i;tag(row,"strong",leaf(n));tag(row,"span",subtitle);row.title=n.name;return row
+}
+function pages(reset=true){
+ if(reset){limit=64;list.scrollTop=0}
+ let terms=norm($("q").value).trim().split(/\s+/),g=$("group").value;
+ filtered=idx.filter(i=>(!g||P[i].group===g)&&terms.every(w=>P[i].search.includes(w)));
+ $("count").textContent=num(filtered.length)+" 个位置　/　共 "+num(idx.length);
+ list.replaceChildren();
+ filtered.slice(0,limit).forEach(i=>listEntry(list,i,P[i].group+(P[i].covered?"":" · 缺少网格"),i===chosen?"on":""));
+ if(filtered.length>limit)button(list,"再显示 64 项",()=>{limit+=64;pages(false)},"line");
+ if(!filtered.length)tag(list,"p","未找到。可缩短关键词或切换模块。","muted")
+}
+$("q").oninput=()=>pages();$("group").onchange=()=>pages();
+function select(i,pixel=null){
+ chosen=i;lastPick=pixel;
+ if(!pixel)$("status").textContent=i?("所选位置　"+P[i].id+"　·　"+P[i].group):"点选可见零件，或按名称和所属模块筛选。";
+ info.parentElement.scrollTop=0;
+ for(let b of list.querySelectorAll("[data-n]"))b.classList.toggle("on",+b.dataset.n===i);
+ $("tip").style.display="none";paint();show();document.documentElement.dataset.selected=i?P[i].id:"";
+}
+function key(label,value){let box=tag(info,"div","","kv");tag(box,"span",label);tag(box,"b",value)}
+function show(){
+ info.replaceChildren();
+ if(!chosen){
+  tag(info,"h2","装配概览");const stats=tag(info,"div","");stats.id="stats";
+  for(let [value,label] of [[D.summary.instances,"组件位置"],[D.summary.subassemblies,"子装配位置"],[D.summary.active_mates,"有效配合"],[D.candidates,"相邻候选对"]]){let box=tag(stats,"div","","stat");tag(box,"b",num(value));tag(box,"small",label)}
+  key("零件位置",num(idx.length));key("源文件数（含总装）",num(D.summary.documents_including_root));
+  key("完全定义草图",num(D.summary.sketch_counts.fully||0)+" 张");key("组件自由度待核",num(D.summary.mobility_review)+" 处");
+  if(D.scan){key("跨件正交叠",num(D.scan.detected_pairs_including_local)+" 对");key("其中体积存疑",num(D.scan.volume_disputed_positive)+" 对");key("另有未决",num(D.scan.unresolved_cross_pairs)+" 对")}
+  else key("整装静态干涉","未登记");
+  tag(info,"div",D.summary.sketch_gate==="observed_3"?"所读草图状态均为 3。静态检查尚不足以放行整机。":"有草图问题或范围待核，不能作为交付合格依据。","note");
+  tag(info,"h3","读图方法");tag(info,"p","搜索零件名或在图中点选。控制台命令可继续查遮挡后方、圆柱孔轴及同文件的其他安装位置。","muted");tag(info,"p","页面保存四个正交方向的显示结果。零件名和证据来自该次采集，未重新检查源目录。","muted");return;
+ }
+ let n=P[chosen];button(info,"‹  返回概览",()=>select(0));tag(info,"h3",n.group);tag(info,"div",leaf(n),"name");
+ tag(info,"code",n.id,"tag");key("配置",n.cfg||"未知");key("文件复用",n.uses+" 处");key("有效配合",n.mates+" 条");key("完整圆柱段",n.cylinders??"未测");
+ if(n.box)key("包围盒 mm",n.box.slice(0,3).map((z,i)=>Number((n.box[i+3]-z).toFixed(2))).join(" × "));
+ key("原记录草图数",n.sketches??"待核");
+ if(n.original_hidden)tag(info,"div","原装配记录标记为隐藏，实体检查仍将它纳入。","note");
+ if(n.under||n.fixed)tag(info,"div","有未完全定义或固定关系记录，须回到草图逐项核查。","note alert");
+ let cmd=".\\swmodel.cmd asm review "+D.job+" "+n.id;
+ if(lastPick)cmd=".\\swmodel.cmd asm pick "+D.job+" "+(lastPick.x+22)+" "+(lastPick.y+100)+" --direction "+views[angle].angle;
+ tag(info,"h3","在脚手架目录继续查");const code=tag(info,"pre",cmd);let toolbar=tag(info,"div","","ctrl");
+ let cp=button(toolbar,"复制命令",async()=>{try{await navigator.clipboard.writeText(code.textContent);cp.textContent="已复制"}catch{const range=document.createRange();range.selectNodeContents(code);getSelection().removeAllRanges();getSelection().addRange(range);cp.textContent="按 Ctrl+C 复制"}},"action");
+ button(toolbar,"查孔轴",()=>{code.textContent=".\\swmodel.cmd asm fits "+D.job+" "+n.id+" --scope occurrence --order axial";cp.textContent="复制命令"});
+ button(toolbar,"查复用",()=>{code.textContent=".\\swmodel.cmd asm review "+D.job+" "+n.id;cp.textContent="复制命令"});
+ const near=n.neighbours;tag(info,"h3","关联零件 · "+near.length);
+ tag(info,"p","按实测疑点、交叠、配合及空间候选列出。点名称可继续追溯。","muted");
+ if(D.clipped)tag(info,"div","超出本页空间候选容量，请用 CLI 按范围复查。","note alert");
+ let shown=0;
+ function more(){
+  for(let r of near.slice(shown,shown+18)){
+   const a=[];
+   if(r.unresolved||r.local==="unknown")a.push("未决");
+   if(r.hit)a.push(r.volume==null?"正交叠，体积存疑":Number(r.volume.toPrecision(5))+" mm³ 交叠");
+   else if(r.local==="overlap")a.push("局部测到交叠");
+   if(r.local==="separated")a.push("实测 "+Number(r.distance.toFixed(5))+" mm");
+   if(r.local==="zero_within_tolerance")a.push("零距，无正交叠");
+   if(r.mates)a.push(r.mates+" 个直接配合");
+   if(!a.length&&r.coarse)a.push("仅空间候选");
+   listEntry(info,r.to,a.join(" · "),r.unresolved||r.local==="unknown"||r.hit?"risk":"");
+  }
+  shown+=18;if(shown<near.length){let next=button(info,"继续查看",()=>{next.remove();more()})}
+ }
+ more();
+}
+function at(e){
+ if(!owner)return null;
+ const r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*1272/r.width),y=Math.floor((e.clientY-r.top)*994/r.height);
+ if(x<0||x>=1272||y<0||y>=994)return null;
+ let k=x+y*1272;return owner[k]?{i:owner[k],x,y,border:borders[k]}:null;
+}
+stage.onpointerdown=e=>{if(e.button!==0)return;drag={x:e.clientX,y:e.clientY,tx,ty,moved:false};stage.setPointerCapture(e.pointerId)};
+stage.onpointermove=e=>{
+ let tip=$("tip");
+ if(drag){const x=e.clientX-drag.x,y=e.clientY-drag.y;if(Math.hypot(x,y)>4)drag.moved=true;if(drag.moved){tx=drag.tx+x;ty=drag.ty+y;place()}tip.style.display="none";return}
+ const h=at(e),r=stage.getBoundingClientRect();if(!h){tip.style.display="none";return}
+ tip.textContent=leaf(P[h.i]);tip.style.display="block";tip.style.left=Math.max(2,Math.min(stage.clientWidth-tip.offsetWidth-5,e.clientX-r.left+13))+"px";tip.style.top=Math.max(2,Math.min(stage.clientHeight-tip.offsetHeight-5,e.clientY-r.top+13))+"px";
+};
+stage.onpointerleave=()=>{$("tip").style.display="none"};
+stage.onpointerup=e=>{if(drag&&!drag.moved){let h=at(e);if(h){select(h.i,h);$("status").textContent=(h.border?"边缘像素，建议在零件内部再点一次。":"图上位置 ")+"("+ (h.x+22)+", "+(h.y+100)+")　·　"+P[h.i].id}else select(0)}drag=null};
+stage.onpointercancel=()=>{drag=null};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")select(0)});
+pages();show();change(0).catch(()=>{$("status").textContent="视图未加载，可重新打开本地文件。"});
+</script></body></html>

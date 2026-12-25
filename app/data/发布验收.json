@@ -1,0 +1,2568 @@
+{
+  "cad_release": "not_assessed",
+  "named_files": [
+    {
+      "cad_release": "not_assessed",
+      "files": [
+        {
+          "config": "默认",
+          "file": "03_油泵轴套_内18.2外20.4长22_v0.5.0.SLDPRT",
+          "id": "make-e868e4b5e944567176e9",
+          "sha256": "f56f4f13998a368fd7c8fe8b608c84797437d04af5758beac64ee91b98525e28",
+          "sketches": [
+            "草图1"
+          ],
+          "trials": 3
+        },
+        {
+          "config": "默认",
+          "file": "04_阀垫片_孔11.4分布圆76_v0.5.0.SLDPRT",
+          "id": "make-dd0a34bb20a3a5702509",
+          "sha256": "8a75f14dbbcf540d236608c52e6b67926d8ea2f2afb69739a3886b8d82d71887",
+          "sketches": [
+            "草图1",
+            "草图2"
+          ],
+          "trials": 2
+        },
+        {
+          "config": "默认",
+          "file": "04_对照_仅孔11.4_v0.5.0.SLDPRT",
+          "id": "make-657a28b62e8d46de60fd",
+          "sha256": "604dc63cfe4ff4c01ebb9f798d475256041f4cd24cb66938615d82bb92e4b537",
+          "sketches": [
+            "草图1",
+            "草图2"
+          ],
+          "trials": 1
+        },
+        {
+          "config": "默认",
+          "file": "04_对照_仅分布圆76_v0.5.0.SLDPRT",
+          "id": "make-599cb0194d62557e1723",
+          "sha256": "1a58a8f4217e4929cae88b1d5d6d55d81189fe3e6d09291544577d2e3c97debd",
+          "sketches": [
+            "草图1",
+            "草图2"
+          ],
+          "trials": 1
+        },
+        {
+          "config": "默认",
+          "file": "09_减速器键_宽28.4_v0.5.0.SLDPRT",
+          "id": "make-f99a4ec3c65872d4e261",
+          "sha256": "a283cdb9fc7e00df353aaeb64e650b6c70d9c5cf993be60610e025bd6e0c465e",
+          "sketches": [
+            "草图1"
+          ],
+          "trials": 1
+        },
+        {
+          "config": "默认",
+          "file": "11_减速器键_宽8.4_v0.5.0.SLDPRT",
+          "id": "make-51433bdaebce0ee9250e",
+          "sha256": "a806dd40a1b954b951bda91e4f628de70e7f1a2d1b6ff986caed25740ee8a750",
+          "sketches": [
+            "草图1"
+          ],
+          "trials": 2
+        },
+        {
+          "config": "默认",
+          "file": "13_隔垫_横孔6.2厚10.4_v0.5.0.SLDPRT",
+          "id": "make-704652985be796408ef9",
+          "sha256": "c317a2ba0f3b77811ff074c1a9573540a20bb6ba6b84339681bbde7aff3e7cdd",
+          "sketches": [
+            "草图20",
+            "草图21"
+          ],
+          "trials": 2
+        },
+        {
+          "config": "默认",
+          "file": "库卡_轴承隔套_内40.2外48.4长6.2_v0.5.0.SLDPRT",
+          "id": "make-50243a046a5b4587b591",
+          "sha256": "e78d7791542c71a718722a1e87831fae63e90330115e67253081c9df29369f0c",
+          "sketches": [
+            "草图1"
+          ],
+          "trials": 3
+        }
+      ],
+      "job": "specimens-v050-a",
+      "sketches": 12,
+      "trials": 15
+    },
+    {
+      "cad_release": "not_assessed",
+      "files": [
+        {
+          "config": "默认",
+          "file": "03_对照_保留原内径_外20.4长22_v0.5.0.SLDPRT",
+          "id": "make-eeea3f274efc1e4854b2",
+          "sha256": "0946195ac2dbfb3296ef5c0ca56fc159725b925cf42226ce32fec41bd09740a5",
+          "sketches": [
+            "草图1"
+          ],
+          "trials": 2
+        },
+        {
+          "config": "默认",
+          "file": "03_对照_保留原长度_内18.2外20.4_v0.5.0.SLDPRT",
+          "id": "make-d9d94ac2704828f81f33",
+          "sha256": "ae976e70bde4c8d56ee99334278ddf74bf82ccbf90ccde7f07dd318f8e292257",
+          "sketches": [
+            "草图1"
+          ],
+          "trials": 2
+        },
+        {
+          "config": "默认",
+          "file": "03_对照_保留原外径_内18.2长22_v0.5.0.SLDPRT",
+          "id": "make-fce6e51f0a4fd74cb0b4",
+          "sha256": "4dbf873ea8424b6fb835c9e7a59db6d276b7651f23ce4f77bbf15be526de931d",
+          "sketches": [
+            "草图1"
+          ],
+          "trials": 2
+        },
+        {
+          "config": "默认",
+          "file": "03_对照_仅长度22_v0.5.0.SLDPRT",
+          "id": "make-772492668be0bec1b6c1",
+          "sha256": "7448229b5f7b72ab32db7e4254b8d2109f782c045c91a39ae1066ecf6082177d",
+          "sketches": [
+            "草图1"
+          ],
+          "trials": 1
+        }
+      ],
+      "job": "specimens-v050-b",
+      "sketches": 4,
+      "trials": 7
+    },
+    {
+      "cad_release": "not_assessed",
+      "files": [
+        {
+          "config": "默认",
+          "file": "03_对照_仅内径18.2_v0.5.0.SLDPRT",
+          "id": "make-a634d4e5d6829f15603b",
+          "sha256": "b26031d8969d20300ee404b4e245cacb8c1871a78e5a56470300f48dc7c64934",
+          "sketches": [
+            "草图1"
+          ],
+          "trials": 1
+        },
+        {
+          "config": "默认",
+          "file": "03_对照_仅外径20.4_v0.5.0.SLDPRT",
+          "id": "make-f4520c484c155d0a77bc",
+          "sha256": "867afad972dd3240eb87a1dac96adf9aca0cc497bbaaa73f9afc6a911fef3eed",
+          "sketches": [
+            "草图1"
+          ],
+          "trials": 1
+        }
+      ],
+      "job": "specimens-v050-c",
+      "sketches": 2,
+      "trials": 2
+    }
+  ],
+  "recipes": {
+    "learn-1cc80d606e8dbf53f19a": {
+      "box_mm": [
+        1,
+        100,
+        100
+      ],
+      "doc": "c780c93b359b703a",
+      "drivers": [
+        {
+          "extent_per_mm": [
+            0.0,
+            1.0,
+            1.0
+          ],
+          "mm": 100,
+          "name": "D1@草图1",
+          "role": "outside",
+          "trial_mm": 100.1,
+          "volume_delta_mm3": 15.715817249578322
+        },
+        {
+          "extent_per_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mm": 74,
+          "name": "D2@草图1",
+          "role": "pcd",
+          "trial_mm": 74.1,
+          "volume_delta_mm3": 0.0
+        },
+        {
+          "extent_per_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mm": 11,
+          "name": "D3@草图1",
+          "role": "hole",
+          "trial_mm": 11.1,
+          "volume_delta_mm3": -6.9429197644331
+        },
+        {
+          "extent_per_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mm": 40,
+          "name": "D1@草图2",
+          "role": "bore",
+          "trial_mm": 40.1,
+          "volume_delta_mm3": -6.291039288814318
+        }
+      ],
+      "feature_steps": [
+        {
+          "dimensions": [
+            {
+              "name": "D1@草图1",
+              "role": "outside",
+              "tested": true,
+              "unit": "mm",
+              "value": 100
+            },
+            {
+              "name": "D2@草图1",
+              "role": "pcd",
+              "tested": true,
+              "unit": "mm",
+              "value": 74
+            },
+            {
+              "name": "D3@草图1",
+              "role": "hole",
+              "tested": true,
+              "unit": "mm",
+              "value": 11
+            }
+          ],
+          "feature": "草图1",
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "owner": "凸台-拉伸1",
+          "parents": [
+            "右视基准面",
+            "原点"
+          ],
+          "relations": {
+            "COINCIDENT": 5,
+            "DIAMETER": 3,
+            "HORIZPOINTS": 2,
+            "SAMELENGTH": 3,
+            "VERTPOINTS": 2
+          },
+          "status": 3,
+          "suppressed": false
+        },
+        {
+          "dimensions": [
+            {
+              "name": "D1@凸台-拉伸1",
+              "role": null,
+              "tested": false,
+              "unit": "mm",
+              "value": 1
+            }
+          ],
+          "feature": "凸台-拉伸1",
+          "kind": "Extrusion",
+          "parents": [
+            "草图1",
+            "右视基准面",
+            "原点"
+          ],
+          "suppressed": false
+        },
+        {
+          "dimensions": [
+            {
+              "name": "D1@草图2",
+              "role": "bore",
+              "tested": true,
+              "unit": "mm",
+              "value": 40
+            }
+          ],
+          "feature": "草图2",
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "owner": "切除-拉伸1",
+          "parents": [
+            "凸台-拉伸1",
+            "原点"
+          ],
+          "relations": {
+            "COINCIDENT": 1,
+            "DIAMETER": 1
+          },
+          "status": 3,
+          "suppressed": false
+        },
+        {
+          "dimensions": [
+            {
+              "name": "D1@切除-拉伸1",
+              "role": null,
+              "tested": false,
+              "unit": "mm",
+              "value": 1
+            }
+          ],
+          "feature": "切除-拉伸1",
+          "kind": "Cut",
+          "parents": [
+            "草图2",
+            "凸台-拉伸1",
+            "原点"
+          ],
+          "suppressed": false
+        }
+      ],
+      "job": "cg04-asm-1",
+      "path": "D:\\国赛题数据集\\成图大赛资料超全（含模型参考）\\成图大赛资料超全（含模型参考）\\1-18模型参考\\第4届国赛\\快速阀\\11垫片.SLDPRT",
+      "ring": {
+        "axis": 0,
+        "bore": 40,
+        "drivers": {
+          "bore": "D1@草图2",
+          "hole": "D3@草图1",
+          "outside": "D1@草图1",
+          "pcd": "D2@草图1"
+        },
+        "hole": 11,
+        "hole_count": 4,
+        "length": 1,
+        "outside": 100,
+        "pcd": 74.0
+      },
+      "sha256": "5e635bacac618f54fc9ff96da6738be8516d16e5ac02d96e19eaf00b51b66e41"
+    },
+    "learn-4457264039bf1558753b": {
+      "box_mm": [
+        48.0,
+        6,
+        48.0
+      ],
+      "doc": "b9b0d7bfcb79b60f",
+      "drivers": [
+        {
+          "extent_per_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mm": 40,
+          "name": "D1@草图1",
+          "role": "bore",
+          "trial_mm": 40.1,
+          "volume_delta_mm3": -37.82477554922161
+        },
+        {
+          "extent_per_mm": [
+            1.0,
+            0.0,
+            1.0
+          ],
+          "mm": 48,
+          "name": "D2@草图1",
+          "role": "outside",
+          "trial_mm": 48.1,
+          "volume_delta_mm3": 45.20751828515495
+        },
+        {
+          "extent_per_mm": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "mm": 6,
+          "name": "D1@凸台-拉伸1",
+          "role": "length",
+          "trial_mm": 6.1,
+          "volume_delta_mm3": 55.29203070317817
+        },
+        {
+          "extent_per_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mm": 0.5,
+          "name": "D1@倒角1",
+          "role": null,
+          "trial_mm": 0.51,
+          "volume_delta_mm3": -2.7922475505106377
+        }
+      ],
+      "feature_steps": [
+        {
+          "dimensions": [
+            {
+              "name": "D1@草图1",
+              "role": "bore",
+              "tested": true,
+              "unit": "mm",
+              "value": 40
+            },
+            {
+              "name": "D2@草图1",
+              "role": "outside",
+              "tested": true,
+              "unit": "mm",
+              "value": 48
+            }
+          ],
+          "feature": "草图1",
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "owner": "凸台-拉伸1",
+          "parents": [
+            "上视基准面",
+            "原点"
+          ],
+          "relations": {
+            "COINCIDENT": 1,
+            "DIAMETER": 2
+          },
+          "status": 3,
+          "suppressed": false
+        },
+        {
+          "dimensions": [
+            {
+              "name": "D1@凸台-拉伸1",
+              "role": "length",
+              "tested": true,
+              "unit": "mm",
+              "value": 6
+            }
+          ],
+          "feature": "凸台-拉伸1",
+          "kind": "Extrusion",
+          "parents": [
+            "草图1",
+            "上视基准面",
+            "原点"
+          ],
+          "suppressed": false
+        },
+        {
+          "dimensions": [
+            {
+              "name": "D1@倒角1",
+              "role": null,
+              "tested": true,
+              "unit": "mm",
+              "value": 0.5
+            },
+            {
+              "name": "D2@倒角1",
+              "role": null,
+              "tested": false,
+              "unit": "deg",
+              "value": 45
+            }
+          ],
+          "feature": "倒角1",
+          "kind": "Chamfer",
+          "parents": [
+            "凸台-拉伸1"
+          ],
+          "suppressed": false
+        }
+      ],
+      "job": "v03-kuka",
+      "path": "%USERPROFILE%\\Desktop\\机械\\库卡\\轴承隔套.SLDPRT",
+      "ring": {
+        "axis": 1,
+        "bore": 40,
+        "drivers": {
+          "bore": "D1@草图1",
+          "length": "D1@凸台-拉伸1",
+          "outside": "D2@草图1"
+        },
+        "length": 6,
+        "outside": 48
+      },
+      "sha256": "81123272d630cd8518c5b9d9893d97da28bf2b6982225720ade47e8842805910"
+    },
+    "learn-8e41f1f2ea5d67f68389": {
+      "box_mm": [
+        28.0,
+        7,
+        8.0
+      ],
+      "doc": "e33e5b05d3916cd7",
+      "drivers": [
+        {
+          "extent_per_mm": [
+            2.0,
+            0.0,
+            2.0
+          ],
+          "mm": 4,
+          "name": "D1@草图1",
+          "role": null,
+          "trial_mm": 4.08,
+          "volume_delta_mm3": 36.606448787079216
+        },
+        {
+          "extent_per_mm": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "mm": 20,
+          "name": "D2@草图1",
+          "role": null,
+          "trial_mm": 20.1,
+          "volume_delta_mm3": 5.5965663706133455
+        },
+        {
+          "extent_per_mm": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "mm": 7,
+          "name": "D1@凸台-拉伸1",
+          "role": null,
+          "trial_mm": 7.1,
+          "volume_delta_mm3": 21.026548245742106
+        },
+        {
+          "extent_per_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mm": 0.2,
+          "name": "D1@圆角1",
+          "role": null,
+          "trial_mm": 0.204,
+          "volume_delta_mm3": -0.04488066279282066
+        }
+      ],
+      "feature_steps": [
+        {
+          "dimensions": [
+            {
+              "name": "D1@草图1",
+              "role": null,
+              "tested": true,
+              "unit": "mm",
+              "value": 4
+            },
+            {
+              "name": "D2@草图1",
+              "role": null,
+              "tested": true,
+              "unit": "mm",
+              "value": 20
+            }
+          ],
+          "feature": "草图1",
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "owner": "凸台-拉伸1",
+          "parents": [
+            "上视基准面",
+            "原点"
+          ],
+          "relations": {
+            "COINCIDENT": 1,
+            "DISTANCE": 1,
+            "HORIZONTAL": 1,
+            "RADIUS": 1
+          },
+          "status": 3,
+          "suppressed": false
+        },
+        {
+          "dimensions": [
+            {
+              "name": "D1@凸台-拉伸1",
+              "role": null,
+              "tested": true,
+              "unit": "mm",
+              "value": 7
+            }
+          ],
+          "feature": "凸台-拉伸1",
+          "kind": "Extrusion",
+          "parents": [
+            "草图1",
+            "上视基准面",
+            "原点"
+          ],
+          "suppressed": false
+        },
+        {
+          "dimensions": [
+            {
+              "name": "D1@圆角1",
+              "role": null,
+              "tested": true,
+              "unit": "mm",
+              "value": 0.2
+            }
+          ],
+          "feature": "圆角1",
+          "kind": "Fillet",
+          "parents": [
+            "凸台-拉伸1"
+          ],
+          "suppressed": false
+        }
+      ],
+      "job": "cg11-asm-1",
+      "path": "D:\\国赛题数据集\\成图大赛资料超全（含模型参考）\\成图大赛资料超全（含模型参考）\\1-18模型参考\\第11届国赛\\第一题减速器\\19键8X7X28.SLDPRT",
+      "ring": null,
+      "sha256": "c98a8f098b410a6642930cfd7f570ddc6c0e304a778de376a1d7fddc66863aee"
+    },
+    "learn-b8d1a5725602c5b71254": {
+      "box_mm": [
+        10,
+        90.0,
+        90.0
+      ],
+      "doc": "6b5a3fdaa25ef553",
+      "drivers": [
+        {
+          "extent_per_mm": [
+            0.0,
+            1.0,
+            1.0
+          ],
+          "mm": 90,
+          "name": "D1@草图20",
+          "role": "outside",
+          "trial_mm": 90.1,
+          "volume_delta_mm3": 140.03588608207428
+        },
+        {
+          "extent_per_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mm": 75,
+          "name": "D2@草图20",
+          "role": "bore",
+          "trial_mm": 75.1,
+          "volume_delta_mm3": -116.4735809902595
+        },
+        {
+          "extent_per_mm": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "mm": 10,
+          "name": "D1@凸台-拉伸7",
+          "role": "length",
+          "trial_mm": 10.1,
+          "volume_delta_mm3": 194.3860384358668
+        },
+        {
+          "extent_per_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mm": 6,
+          "name": "D1@草图21",
+          "role": "cross_bore",
+          "trial_mm": 6.1,
+          "volume_delta_mm3": -7.136022416660126
+        }
+      ],
+      "feature_steps": [
+        {
+          "dimensions": [
+            {
+              "name": "D1@草图20",
+              "role": "outside",
+              "tested": true,
+              "unit": "mm",
+              "value": 90
+            },
+            {
+              "name": "D2@草图20",
+              "role": "bore",
+              "tested": true,
+              "unit": "mm",
+              "value": 75
+            }
+          ],
+          "feature": "草图20",
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "owner": "凸台-拉伸7",
+          "parents": [
+            "右视基准面",
+            "原点"
+          ],
+          "relations": {
+            "COINCIDENT": 1,
+            "DIAMETER": 2
+          },
+          "status": 3,
+          "suppressed": false
+        },
+        {
+          "dimensions": [
+            {
+              "name": "D1@凸台-拉伸7",
+              "role": "length",
+              "tested": true,
+              "unit": "mm",
+              "value": 10
+            }
+          ],
+          "feature": "凸台-拉伸7",
+          "kind": "Extrusion",
+          "parents": [
+            "草图20",
+            "右视基准面",
+            "原点"
+          ],
+          "suppressed": false
+        },
+        {
+          "dimensions": [
+            {
+              "name": "D1@草图21",
+              "role": "cross_bore",
+              "tested": true,
+              "unit": "mm",
+              "value": 6
+            }
+          ],
+          "feature": "草图21",
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "owner": "切除-拉伸9",
+          "parents": [
+            "前视基准面",
+            "原点"
+          ],
+          "relations": {
+            "COINCIDENT": 1,
+            "DIAMETER": 1
+          },
+          "status": 3,
+          "suppressed": false
+        },
+        {
+          "dimensions": [],
+          "feature": "切除-拉伸9",
+          "kind": "Cut",
+          "parents": [
+            "草图21",
+            "前视基准面",
+            "凸台-拉伸7",
+            "原点"
+          ],
+          "suppressed": false
+        }
+      ],
+      "job": "cg13-asm-1",
+      "path": "D:\\国赛题数据集\\成图大赛资料超全（含模型参考）\\成图大赛资料超全（含模型参考）\\1-18模型参考\\第13届国赛\\21隔垫.SLDPRT",
+      "ring": {
+        "axis": 0,
+        "bore": 75,
+        "cross_bore": 6,
+        "drivers": {
+          "bore": "D2@草图20",
+          "cross_bore": "D1@草图21",
+          "length": "D1@凸台-拉伸7",
+          "outside": "D1@草图20"
+        },
+        "length": 10,
+        "outside": 90
+      },
+      "sha256": "05603094e36485e210128b30e32856afa830252c289e0c342228181f6cb9ae5e"
+    },
+    "learn-dcf9e157852ba75f7498": {
+      "box_mm": [
+        90,
+        16,
+        28.0
+      ],
+      "doc": "5336542cdb3ddf03",
+      "drivers": [
+        {
+          "extent_per_mm": [
+            0.0,
+            0.0,
+            2.0
+          ],
+          "mm": 14,
+          "name": "D1@草图1",
+          "role": null,
+          "trial_mm": 14.1,
+          "volume_delta_mm3": 249.3815069173652
+        },
+        {
+          "extent_per_mm": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "mm": 90,
+          "name": "D2@草图1",
+          "role": null,
+          "trial_mm": 90.1,
+          "volume_delta_mm3": 44.77853981633234
+        },
+        {
+          "extent_per_mm": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "mm": 16,
+          "name": "D1@凸台-拉伸1",
+          "role": null,
+          "trial_mm": 16.1,
+          "volume_delta_mm3": 235.1752160103497
+        },
+        {
+          "extent_per_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mm": 0.5,
+          "name": "D1@圆角1",
+          "role": null,
+          "trial_mm": 0.51,
+          "volume_delta_mm3": -0.9142486815107986
+        }
+      ],
+      "feature_steps": [
+        {
+          "dimensions": [
+            {
+              "name": "D1@草图1",
+              "role": null,
+              "tested": true,
+              "unit": "mm",
+              "value": 14
+            },
+            {
+              "name": "D2@草图1",
+              "role": null,
+              "tested": true,
+              "unit": "mm",
+              "value": 90
+            }
+          ],
+          "feature": "草图1",
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "owner": "凸台-拉伸1",
+          "parents": [
+            "上视基准面",
+            "原点"
+          ],
+          "relations": {
+            "COINCIDENT": 1,
+            "DISTANCE": 1,
+            "HORIZONTAL": 1,
+            "RADIUS": 1
+          },
+          "status": 3,
+          "suppressed": false
+        },
+        {
+          "dimensions": [
+            {
+              "name": "D1@凸台-拉伸1",
+              "role": null,
+              "tested": true,
+              "unit": "mm",
+              "value": 16
+            }
+          ],
+          "feature": "凸台-拉伸1",
+          "kind": "Extrusion",
+          "parents": [
+            "草图1",
+            "上视基准面",
+            "原点"
+          ],
+          "suppressed": false
+        },
+        {
+          "dimensions": [
+            {
+              "name": "D1@圆角1",
+              "role": null,
+              "tested": true,
+              "unit": "mm",
+              "value": 0.5
+            }
+          ],
+          "feature": "圆角1",
+          "kind": "Fillet",
+          "parents": [
+            "凸台-拉伸1"
+          ],
+          "suppressed": false
+        }
+      ],
+      "job": "cg09-asm-1",
+      "path": "D:\\国赛题数据集\\成图大赛资料超全（含模型参考）\\成图大赛资料超全（含模型参考）\\1-18模型参考\\第9届国赛\\20键28X16X90.SLDPRT",
+      "ring": null,
+      "sha256": "af7e1face5856f3834d7542a0a5850e58bfb964d88f0d3d4bba6b47376e50ac0"
+    },
+    "learn-f742211e973c5ea276bd": {
+      "box_mm": [
+        21,
+        20,
+        20
+      ],
+      "doc": "d5d6be41349d77fb",
+      "drivers": [
+        {
+          "extent_per_mm": [
+            0.0,
+            1.0,
+            1.0
+          ],
+          "mm": 20,
+          "name": "D1@草图1",
+          "role": "outside",
+          "trial_mm": 20.1,
+          "volume_delta_mm3": 66.13837933969967
+        },
+        {
+          "extent_per_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "mm": 18,
+          "name": "D2@草图1",
+          "role": "bore",
+          "trial_mm": 18.1,
+          "volume_delta_mm3": -59.541034767162955
+        },
+        {
+          "extent_per_mm": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "mm": 21,
+          "name": "D1@凸台-拉伸1",
+          "role": "length",
+          "trial_mm": 21.1,
+          "volume_delta_mm3": 5.969026041821053
+        }
+      ],
+      "feature_steps": [
+        {
+          "dimensions": [
+            {
+              "name": "D1@草图1",
+              "role": "outside",
+              "tested": true,
+              "unit": "mm",
+              "value": 20
+            },
+            {
+              "name": "D2@草图1",
+              "role": "bore",
+              "tested": true,
+              "unit": "mm",
+              "value": 18
+            }
+          ],
+          "feature": "草图1",
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "owner": "凸台-拉伸1",
+          "parents": [
+            "右视基准面",
+            "原点"
+          ],
+          "relations": {
+            "COINCIDENT": 1,
+            "DIAMETER": 2
+          },
+          "status": 3,
+          "suppressed": false
+        },
+        {
+          "dimensions": [
+            {
+              "name": "D1@凸台-拉伸1",
+              "role": "length",
+              "tested": true,
+              "unit": "mm",
+              "value": 21
+            }
+          ],
+          "feature": "凸台-拉伸1",
+          "kind": "Extrusion",
+          "parents": [
+            "草图1",
+            "右视基准面",
+            "原点"
+          ],
+          "suppressed": false
+        }
+      ],
+      "job": "cg03-bush-01",
+      "path": "D:\\国赛题数据集\\成图大赛资料超全（含模型参考）\\成图大赛资料超全（含模型参考）\\1-18模型参考\\第3届国赛\\齿轮油泵\\7齿轮轴轴套.SLDPRT",
+      "ring": {
+        "axis": 0,
+        "bore": 18,
+        "drivers": {
+          "bore": "D2@草图1",
+          "length": "D1@凸台-拉伸1",
+          "outside": "D1@草图1"
+        },
+        "length": 21,
+        "outside": 20
+      },
+      "sha256": "21d4ac6d5d93f355170fcf2f93e23dec03496ad40ea7124e1d7898301f8d552c"
+    }
+  },
+  "sessions": {
+    "before_equals_after": true,
+    "clean": 65,
+    "environments": [
+      {
+        "ican": 1,
+        "options": [
+          true,
+          true,
+          false
+        ],
+        "sessions": 65,
+        "sw": "32.5.0"
+      }
+    ],
+    "fault_events": 0,
+    "job_ids": [
+      "context-18f92d0ac722b731d908",
+      "context-300843aedf172c21e12b",
+      "context-33672a9fb924c10cbbc3",
+      "context-388cc705b0d782c5651a",
+      "context-462b8b5b224f04703bee",
+      "context-5f34ba3fd3505ed78eea",
+      "context-9e62e361b5728b25fd0e",
+      "context-a525a8d7f46aeb7e1166",
+      "context-b7df4b44757a6064fad2",
+      "context-bc521e2d69b009fabd03",
+      "context-c7849d4c7f41ccc9f6a3",
+      "context-ded4ec5968469eeac586",
+      "context-f0f5a9fa5f2f66ac820f",
+      "context-ff54a22ac66194cc8f49",
+      "learn-1cc80d606e8dbf53f19a",
+      "learn-4457264039bf1558753b",
+      "learn-8e41f1f2ea5d67f68389",
+      "learn-b8d1a5725602c5b71254",
+      "learn-dcf9e157852ba75f7498",
+      "learn-f742211e973c5ea276bd",
+      "make-50243a046a5b4587b591",
+      "make-51433bdaebce0ee9250e",
+      "make-599cb0194d62557e1723",
+      "make-657a28b62e8d46de60fd",
+      "make-704652985be796408ef9",
+      "make-772492668be0bec1b6c1",
+      "make-a634d4e5d6829f15603b",
+      "make-d9d94ac2704828f81f33",
+      "make-dd0a34bb20a3a5702509",
+      "make-e868e4b5e944567176e9",
+      "make-eeea3f274efc1e4854b2",
+      "make-f4520c484c155d0a77bc",
+      "make-f99a4ec3c65872d4e261",
+      "make-fce6e51f0a4fd74cb0b4",
+      "post-50243a046a5b4587b591",
+      "post-51433bdaebce0ee9250e",
+      "post-599cb0194d62557e1723",
+      "post-657a28b62e8d46de60fd",
+      "post-704652985be796408ef9",
+      "post-772492668be0bec1b6c1",
+      "post-a634d4e5d6829f15603b",
+      "post-d9d94ac2704828f81f33",
+      "post-dd0a34bb20a3a5702509",
+      "post-e868e4b5e944567176e9",
+      "post-eeea3f274efc1e4854b2",
+      "post-f4520c484c155d0a77bc",
+      "post-f99a4ec3c65872d4e261",
+      "post-fce6e51f0a4fd74cb0b4",
+      "specimens-v050-a",
+      "specimens-v050-b",
+      "specimens-v050-c"
+    ],
+    "jobs": 51,
+    "open_docs_after_exit": 0,
+    "option_ids": [
+      10,
+      119,
+      372
+    ],
+    "prior_failures": [
+      {
+        "error": "InvalidCastException",
+        "exit_at_check": "still_running",
+        "first": "needs_review",
+        "job": "make-772492668be0bec1b6c1",
+        "recovery": "fresh_copy",
+        "saved": false,
+        "success_attempt": 2,
+        "task": "not_started"
+      }
+    ]
+  },
+  "summary": {
+    "after_save_trials": 24,
+    "before_save_trials": 24,
+    "contexts": 14,
+    "final_file_trials": 24,
+    "new_mate_error_cases": 4,
+    "recipes": 6,
+    "sketches": 18,
+    "source_trials": 23,
+    "variants": 14
+  },
+  "units": "mm",
+  "variants": {
+    "make-50243a046a5b4587b591": {
+      "assembly": {
+        "added": [],
+        "after": [
+          {
+            "assembly": "大臂.SLDASM",
+            "code": 51,
+            "config": "默认",
+            "name": "同心59"
+          }
+        ],
+        "axis_conflicts": [],
+        "before": [
+          {
+            "assembly": "大臂.SLDASM",
+            "code": 51,
+            "config": "默认",
+            "name": "同心59"
+          }
+        ],
+        "direct_mates": 2,
+        "impact": "review",
+        "instances": [
+          "前爪法兰与小手臂装配体-1/轴承隔套-1"
+        ],
+        "job": "context-c7849d4c7f41ccc9f6a3",
+        "mobility_review": 0,
+        "moved_or_status": [],
+        "read_issues": [
+          3,
+          3
+        ],
+        "rebuild": [
+          true,
+          true
+        ],
+        "root": "库卡六轴机械臂.SLDASM",
+        "sketch_failures": 78,
+        "sketch_gate": "blocked",
+        "source_files": 101,
+        "source_job": "v03-kuka",
+        "static_gate": "blocked",
+        "unmeasured_axes": 1,
+        "warnings": 0
+      },
+      "cold_reopen": "verified",
+      "edits": [
+        {
+          "from": 40,
+          "name": "D1@草图1",
+          "to": 40.2,
+          "unit": "mm"
+        },
+        {
+          "from": 48,
+          "name": "D2@草图1",
+          "to": 48.4,
+          "unit": "mm"
+        },
+        {
+          "from": 6,
+          "name": "D1@凸台-拉伸1",
+          "to": 6.2,
+          "unit": "mm"
+        }
+      ],
+      "forward_trials": 3,
+      "id": "make-50243a046a5b4587b591",
+      "learn": "learn-4457264039bf1558753b",
+      "observed_box_mm": [
+        48.4,
+        6.2,
+        48.4
+      ],
+      "post": "post-50243a046a5b4587b591",
+      "reverse_trials": 3,
+      "sha256": "e78d7791542c71a718722a1e87831fae63e90330115e67253081c9df29369f0c",
+      "sketches": [
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图1",
+          "parent": "凸台-拉伸1",
+          "status": 3
+        }
+      ],
+      "source_sha256": "81123272d630cd8518c5b9d9893d97da28bf2b6982225720ade47e8842805910",
+      "targets_mm": {
+        "bore": 40.2,
+        "length": 6.2,
+        "outside": 48.4
+      },
+      "volume_mm3": 3468.180059486371
+    },
+    "make-51433bdaebce0ee9250e": {
+      "assembly": {
+        "added": [
+          {
+            "assembly": "减速器.SLDASM",
+            "code": 51,
+            "config": "默认",
+            "name": "同心29"
+          },
+          {
+            "assembly": "减速器.SLDASM",
+            "code": 51,
+            "config": "默认",
+            "name": "重合30"
+          }
+        ],
+        "after": [
+          {
+            "assembly": "减速器.SLDASM",
+            "code": 51,
+            "config": "默认",
+            "name": "同心29"
+          },
+          {
+            "assembly": "减速器.SLDASM",
+            "code": 51,
+            "config": "默认",
+            "name": "重合30"
+          }
+        ],
+        "axis_conflicts": [
+          {
+            "after": {
+              "offset_mm": 0.2,
+              "state": "offset"
+            },
+            "assembly": "减速器.SLDASM",
+            "before": {
+              "offset_mm": 0.0,
+              "state": "aligned"
+            },
+            "changed": true,
+            "config": "默认",
+            "mate": "同心29"
+          }
+        ],
+        "before": [],
+        "direct_mates": 3,
+        "impact": "new_or_changed_fault",
+        "instances": [
+          "19键8X7X28-1"
+        ],
+        "job": "context-5f34ba3fd3505ed78eea",
+        "mobility_review": 36,
+        "moved_or_status": [
+          {
+            "component": "19键8X7X28-1",
+            "rotated": false,
+            "shift_mm": 0.0,
+            "status": [
+              3,
+              4
+            ]
+          },
+          {
+            "component": "4轴-1",
+            "rotated": false,
+            "shift_mm": 0.0,
+            "status": [
+              3,
+              4
+            ]
+          }
+        ],
+        "read_issues": [
+          1,
+          1
+        ],
+        "rebuild": [
+          true,
+          true
+        ],
+        "root": "减速器.SLDASM",
+        "sketch_failures": 9,
+        "sketch_gate": "blocked",
+        "source_files": 27,
+        "source_job": "cg11-asm-1",
+        "static_gate": "blocked",
+        "unmeasured_axes": 0,
+        "warnings": 0
+      },
+      "cold_reopen": "verified",
+      "edits": [
+        {
+          "from": 4,
+          "name": "D1@草图1",
+          "to": 4.2,
+          "unit": "mm"
+        },
+        {
+          "from": 20,
+          "name": "D2@草图1",
+          "to": 19.6,
+          "unit": "mm"
+        }
+      ],
+      "forward_trials": 2,
+      "id": "make-51433bdaebce0ee9250e",
+      "learn": "learn-8e41f1f2ea5d67f68389",
+      "observed_box_mm": [
+        28.000000000000004,
+        7,
+        8.4
+      ],
+      "post": "post-51433bdaebce0ee9250e",
+      "reverse_trials": 2,
+      "sha256": "a806dd40a1b954b951bda91e4f628de70e7f1a2d1b6ff986caed25740ee8a750",
+      "sketches": [
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图1",
+          "parent": "凸台-拉伸1",
+          "status": 3
+        }
+      ],
+      "source_sha256": "c98a8f098b410a6642930cfd7f570ddc6c0e304a778de376a1d7fddc66863aee",
+      "targets_mm": {
+        "z": 8.4
+      },
+      "volume_mm3": 1539.2826317507408
+    },
+    "make-599cb0194d62557e1723": {
+      "assembly": {
+        "added": [
+          {
+            "assembly": "装配体1.SLDASM",
+            "code": 51,
+            "config": "默认",
+            "name": "同心22"
+          }
+        ],
+        "after": [
+          {
+            "assembly": "装配体1.SLDASM",
+            "code": 51,
+            "config": "默认",
+            "name": "同心22"
+          }
+        ],
+        "axis_conflicts": [
+          {
+            "after": {
+              "offset_mm": 1.0,
+              "state": "offset"
+            },
+            "assembly": "装配体1.SLDASM",
+            "before": {
+              "offset_mm": 0.0,
+              "state": "aligned"
+            },
+            "changed": true,
+            "config": "默认",
+            "mate": "同心22"
+          }
+        ],
+        "before": [],
+        "direct_mates": 4,
+        "impact": "new_or_changed_fault",
+        "instances": [
+          "11垫片-1"
+        ],
+        "job": "context-33672a9fb924c10cbbc3",
+        "mobility_review": 31,
+        "moved_or_status": [
+          {
+            "component": "10阀体-1",
+            "rotated": false,
+            "shift_mm": 0.0,
+            "status": [
+              3,
+              4
+            ]
+          },
+          {
+            "component": "11垫片-1",
+            "rotated": false,
+            "shift_mm": 0.0,
+            "status": [
+              3,
+              4
+            ]
+          },
+          {
+            "component": "3齿条-1",
+            "rotated": false,
+            "shift_mm": 0.0,
+            "status": [
+              3,
+              4
+            ]
+          },
+          {
+            "component": "4螺钉M12X35-1",
+            "rotated": false,
+            "shift_mm": 0.0,
+            "status": [
+              2,
+              3
+            ]
+          },
+          {
+            "component": "4螺钉M12X35-6",
+            "rotated": false,
+            "shift_mm": 0.0,
+            "status": [
+              2,
+              3
+            ]
+          },
+          {
+            "component": "9外阀瓣-1",
+            "rotated": false,
+            "shift_mm": 0.0,
+            "status": [
+              2,
+              4
+            ]
+          }
+        ],
+        "read_issues": [
+          1,
+          1
+        ],
+        "rebuild": [
+          true,
+          true
+        ],
+        "root": "装配体1.SLDASM",
+        "sketch_failures": 5,
+        "sketch_gate": "blocked",
+        "source_files": 28,
+        "source_job": "cg04-asm-1",
+        "static_gate": "blocked",
+        "unmeasured_axes": 1,
+        "warnings": 13
+      },
+      "cold_reopen": "verified",
+      "edits": [
+        {
+          "from": 74,
+          "name": "D2@草图1",
+          "to": 76,
+          "unit": "mm"
+        }
+      ],
+      "forward_trials": 1,
+      "id": "make-599cb0194d62557e1723",
+      "learn": "learn-1cc80d606e8dbf53f19a",
+      "observed_box_mm": [
+        1,
+        100,
+        100
+      ],
+      "post": "post-599cb0194d62557e1723",
+      "reverse_trials": 1,
+      "sha256": "1a58a8f4217e4929cae88b1d5d6d55d81189fe3e6d09291544577d2e3c97debd",
+      "sketches": [
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图1",
+          "parent": "凸台-拉伸1",
+          "status": 3
+        },
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图2",
+          "parent": "切除-拉伸1",
+          "status": 3
+        }
+      ],
+      "source_sha256": "5e635bacac618f54fc9ff96da6738be8516d16e5ac02d96e19eaf00b51b66e41",
+      "targets_mm": {
+        "pcd": 76.0
+      },
+      "volume_mm3": 6217.211861454202
+    },
+    "make-657a28b62e8d46de60fd": {
+      "assembly": {
+        "added": [],
+        "after": [],
+        "axis_conflicts": [],
+        "before": [],
+        "direct_mates": 4,
+        "impact": "review",
+        "instances": [
+          "11垫片-1"
+        ],
+        "job": "context-ded4ec5968469eeac586",
+        "mobility_review": 34,
+        "moved_or_status": [],
+        "read_issues": [
+          1,
+          1
+        ],
+        "rebuild": [
+          true,
+          true
+        ],
+        "root": "装配体1.SLDASM",
+        "sketch_failures": 5,
+        "sketch_gate": "blocked",
+        "source_files": 28,
+        "source_job": "cg04-asm-1",
+        "static_gate": "review",
+        "unmeasured_axes": 1,
+        "warnings": 0
+      },
+      "cold_reopen": "verified",
+      "edits": [
+        {
+          "from": 11,
+          "name": "D3@草图1",
+          "to": 11.4,
+          "unit": "mm"
+        }
+      ],
+      "forward_trials": 1,
+      "id": "make-657a28b62e8d46de60fd",
+      "learn": "learn-1cc80d606e8dbf53f19a",
+      "observed_box_mm": [
+        1,
+        100,
+        100
+      ],
+      "post": "post-657a28b62e8d46de60fd",
+      "reverse_trials": 1,
+      "sha256": "604dc63cfe4ff4c01ebb9f798d475256041f4cd24cb66938615d82bb92e4b537",
+      "sketches": [
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图1",
+          "parent": "凸台-拉伸1",
+          "status": 3
+        },
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图2",
+          "parent": "切除-拉伸1",
+          "status": 3
+        }
+      ],
+      "source_sha256": "5e635bacac618f54fc9ff96da6738be8516d16e5ac02d96e19eaf00b51b66e41",
+      "targets_mm": {
+        "hole": 11.4
+      },
+      "volume_mm3": 6189.063191278036
+    },
+    "make-704652985be796408ef9": {
+      "assembly": {
+        "added": [],
+        "after": [],
+        "axis_conflicts": [
+          {
+            "after": {
+              "offset_mm": 0.0001785,
+              "state": "offset"
+            },
+            "assembly": "十三届装配图.SLDASM",
+            "before": {
+              "offset_mm": 0.0001785,
+              "state": "offset"
+            },
+            "changed": false,
+            "config": "默认",
+            "mate": "同心40"
+          }
+        ],
+        "before": [],
+        "direct_mates": 3,
+        "impact": "review",
+        "instances": [
+          "21隔垫-1"
+        ],
+        "job": "context-9e62e361b5728b25fd0e",
+        "mobility_review": 35,
+        "moved_or_status": [
+          {
+            "component": "20齿轮-2",
+            "rotated": false,
+            "shift_mm": 0.40000000000000213,
+            "status": [
+              2,
+              2
+            ]
+          },
+          {
+            "component": "21隔垫-1",
+            "rotated": false,
+            "shift_mm": 0.20000000000000284,
+            "status": [
+              2,
+              2
+            ]
+          }
+        ],
+        "read_issues": [
+          1,
+          1
+        ],
+        "rebuild": [
+          true,
+          true
+        ],
+        "root": "十三届装配图.SLDASM",
+        "sketch_failures": 10,
+        "sketch_gate": "blocked",
+        "source_files": 29,
+        "source_job": "cg13-asm-1",
+        "static_gate": "blocked",
+        "unmeasured_axes": 2,
+        "warnings": 0
+      },
+      "cold_reopen": "verified",
+      "edits": [
+        {
+          "from": 10,
+          "name": "D1@凸台-拉伸7",
+          "to": 10.4,
+          "unit": "mm"
+        },
+        {
+          "from": 6,
+          "name": "D1@草图21",
+          "to": 6.2,
+          "unit": "mm"
+        }
+      ],
+      "forward_trials": 2,
+      "id": "make-704652985be796408ef9",
+      "learn": "learn-b8d1a5725602c5b71254",
+      "observed_box_mm": [
+        10.4,
+        90.00000000000001,
+        90.00000000000001
+      ],
+      "post": "post-704652985be796408ef9",
+      "reverse_trials": 2,
+      "sha256": "c317a2ba0f3b77811ff074c1a9573540a20bb6ba6b84339681bbde7aff3e7cdd",
+      "sketches": [
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图20",
+          "parent": "凸台-拉伸7",
+          "status": 3
+        },
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图21",
+          "parent": "切除-拉伸9",
+          "status": 3
+        }
+      ],
+      "source_sha256": "05603094e36485e210128b30e32856afa830252c289e0c342228181f6cb9ae5e",
+      "targets_mm": {
+        "cross_bore": 6.2,
+        "length": 10.4
+      },
+      "volume_mm3": 19989.594402290903
+    },
+    "make-772492668be0bec1b6c1": {
+      "assembly": {
+        "added": [],
+        "after": [],
+        "axis_conflicts": [],
+        "before": [],
+        "direct_mates": 8,
+        "impact": "review",
+        "instances": [
+          "7齿轮轴轴套-1",
+          "7齿轮轴轴套-2",
+          "7齿轮轴轴套-3",
+          "7齿轮轴轴套-4"
+        ],
+        "job": "context-18f92d0ac722b731d908",
+        "mobility_review": 26,
+        "moved_or_status": [
+          {
+            "component": "7齿轮轴轴套-4",
+            "rotated": false,
+            "shift_mm": 0.9999999999999574,
+            "status": [
+              2,
+              2
+            ]
+          }
+        ],
+        "read_issues": [
+          0,
+          0
+        ],
+        "rebuild": [
+          true,
+          true
+        ],
+        "root": "装配体1.SLDASM",
+        "sketch_failures": 9,
+        "sketch_gate": "blocked",
+        "source_files": 19,
+        "source_job": "cg03-bush-01",
+        "static_gate": "review",
+        "unmeasured_axes": 3,
+        "warnings": 0
+      },
+      "cold_reopen": "verified",
+      "edits": [
+        {
+          "from": 21,
+          "name": "D1@凸台-拉伸1",
+          "to": 22,
+          "unit": "mm"
+        }
+      ],
+      "forward_trials": 1,
+      "id": "make-772492668be0bec1b6c1",
+      "learn": "learn-f742211e973c5ea276bd",
+      "observed_box_mm": [
+        22,
+        20,
+        20
+      ],
+      "post": "post-772492668be0bec1b6c1",
+      "reverse_trials": 1,
+      "sha256": "7448229b5f7b72ab32db7e4254b8d2109f782c045c91a39ae1066ecf6082177d",
+      "sketches": [
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图1",
+          "parent": "凸台-拉伸1",
+          "status": 3
+        }
+      ],
+      "source_sha256": "21d4ac6d5d93f355170fcf2f93e23dec03496ad40ea7124e1d7898301f8d552c",
+      "targets_mm": {
+        "length": 22.0
+      },
+      "volume_mm3": 1313.1857292005361
+    },
+    "make-a634d4e5d6829f15603b": {
+      "assembly": {
+        "added": [],
+        "after": [],
+        "axis_conflicts": [],
+        "before": [],
+        "direct_mates": 8,
+        "impact": "review",
+        "instances": [
+          "7齿轮轴轴套-1",
+          "7齿轮轴轴套-2",
+          "7齿轮轴轴套-3",
+          "7齿轮轴轴套-4"
+        ],
+        "job": "context-300843aedf172c21e12b",
+        "mobility_review": 26,
+        "moved_or_status": [],
+        "read_issues": [
+          0,
+          0
+        ],
+        "rebuild": [
+          true,
+          true
+        ],
+        "root": "装配体1.SLDASM",
+        "sketch_failures": 9,
+        "sketch_gate": "blocked",
+        "source_files": 19,
+        "source_job": "cg03-bush-01",
+        "static_gate": "review",
+        "unmeasured_axes": 3,
+        "warnings": 0
+      },
+      "cold_reopen": "verified",
+      "edits": [
+        {
+          "from": 18,
+          "name": "D2@草图1",
+          "to": 18.2,
+          "unit": "mm"
+        }
+      ],
+      "forward_trials": 1,
+      "id": "make-a634d4e5d6829f15603b",
+      "learn": "learn-f742211e973c5ea276bd",
+      "observed_box_mm": [
+        21,
+        20,
+        20
+      ],
+      "post": "post-a634d4e5d6829f15603b",
+      "reverse_trials": 1,
+      "sha256": "b26031d8969d20300ee404b4e245cacb8c1871a78e5a56470300f48dc7c64934",
+      "sketches": [
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图1",
+          "parent": "凸台-拉伸1",
+          "status": 3
+        }
+      ],
+      "source_sha256": "21d4ac6d5d93f355170fcf2f93e23dec03496ad40ea7124e1d7898301f8d552c",
+      "targets_mm": {
+        "bore": 18.2
+      },
+      "volume_mm3": 1134.0835320193803
+    },
+    "make-d9d94ac2704828f81f33": {
+      "assembly": {
+        "added": [],
+        "after": [],
+        "axis_conflicts": [],
+        "before": [],
+        "direct_mates": 8,
+        "impact": "review",
+        "instances": [
+          "7齿轮轴轴套-1",
+          "7齿轮轴轴套-2",
+          "7齿轮轴轴套-3",
+          "7齿轮轴轴套-4"
+        ],
+        "job": "context-462b8b5b224f04703bee",
+        "mobility_review": 26,
+        "moved_or_status": [],
+        "read_issues": [
+          0,
+          0
+        ],
+        "rebuild": [
+          true,
+          true
+        ],
+        "root": "装配体1.SLDASM",
+        "sketch_failures": 9,
+        "sketch_gate": "blocked",
+        "source_files": 19,
+        "source_job": "cg03-bush-01",
+        "static_gate": "review",
+        "unmeasured_axes": 3,
+        "warnings": 0
+      },
+      "cold_reopen": "verified",
+      "edits": [
+        {
+          "from": 18,
+          "name": "D2@草图1",
+          "to": 18.2,
+          "unit": "mm"
+        },
+        {
+          "from": 20,
+          "name": "D1@草图1",
+          "to": 20.4,
+          "unit": "mm"
+        }
+      ],
+      "forward_trials": 2,
+      "id": "make-d9d94ac2704828f81f33",
+      "learn": "learn-f742211e973c5ea276bd",
+      "observed_box_mm": [
+        21,
+        20.4,
+        20.4
+      ],
+      "post": "post-d9d94ac2704828f81f33",
+      "reverse_trials": 2,
+      "sha256": "ae976e70bde4c8d56ee99334278ddf74bf82ccbf90ccde7f07dd318f8e292257",
+      "sketches": [
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图1",
+          "parent": "凸台-拉伸1",
+          "status": 3
+        }
+      ],
+      "source_sha256": "21d4ac6d5d93f355170fcf2f93e23dec03496ad40ea7124e1d7898301f8d552c",
+      "targets_mm": {
+        "bore": 18.2,
+        "outside": 20.4
+      },
+      "volume_mm3": 1400.6162527499362
+    },
+    "make-dd0a34bb20a3a5702509": {
+      "assembly": {
+        "added": [
+          {
+            "assembly": "装配体1.SLDASM",
+            "code": 51,
+            "config": "默认",
+            "name": "同心22"
+          }
+        ],
+        "after": [
+          {
+            "assembly": "装配体1.SLDASM",
+            "code": 51,
+            "config": "默认",
+            "name": "同心22"
+          }
+        ],
+        "axis_conflicts": [
+          {
+            "after": {
+              "offset_mm": 1.0,
+              "state": "offset"
+            },
+            "assembly": "装配体1.SLDASM",
+            "before": {
+              "offset_mm": 0.0,
+              "state": "aligned"
+            },
+            "changed": true,
+            "config": "默认",
+            "mate": "同心22"
+          }
+        ],
+        "before": [],
+        "direct_mates": 4,
+        "impact": "new_or_changed_fault",
+        "instances": [
+          "11垫片-1"
+        ],
+        "job": "context-388cc705b0d782c5651a",
+        "mobility_review": 31,
+        "moved_or_status": [
+          {
+            "component": "10阀体-1",
+            "rotated": false,
+            "shift_mm": 0.0,
+            "status": [
+              3,
+              4
+            ]
+          },
+          {
+            "component": "11垫片-1",
+            "rotated": false,
+            "shift_mm": 0.0,
+            "status": [
+              3,
+              4
+            ]
+          },
+          {
+            "component": "3齿条-1",
+            "rotated": false,
+            "shift_mm": 0.0,
+            "status": [
+              3,
+              4
+            ]
+          },
+          {
+            "component": "4螺钉M12X35-1",
+            "rotated": false,
+            "shift_mm": 0.0,
+            "status": [
+              2,
+              3
+            ]
+          },
+          {
+            "component": "4螺钉M12X35-6",
+            "rotated": false,
+            "shift_mm": 0.0,
+            "status": [
+              2,
+              3
+            ]
+          },
+          {
+            "component": "9外阀瓣-1",
+            "rotated": false,
+            "shift_mm": 0.0,
+            "status": [
+              2,
+              4
+            ]
+          }
+        ],
+        "read_issues": [
+          1,
+          1
+        ],
+        "rebuild": [
+          true,
+          true
+        ],
+        "root": "装配体1.SLDASM",
+        "sketch_failures": 5,
+        "sketch_gate": "blocked",
+        "source_files": 28,
+        "source_job": "cg04-asm-1",
+        "static_gate": "blocked",
+        "unmeasured_axes": 1,
+        "warnings": 13
+      },
+      "cold_reopen": "verified",
+      "edits": [
+        {
+          "from": 74,
+          "name": "D2@草图1",
+          "to": 76,
+          "unit": "mm"
+        },
+        {
+          "from": 11,
+          "name": "D3@草图1",
+          "to": 11.4,
+          "unit": "mm"
+        }
+      ],
+      "forward_trials": 2,
+      "id": "make-dd0a34bb20a3a5702509",
+      "learn": "learn-1cc80d606e8dbf53f19a",
+      "observed_box_mm": [
+        1,
+        100,
+        100
+      ],
+      "post": "post-dd0a34bb20a3a5702509",
+      "reverse_trials": 2,
+      "sha256": "8a75f14dbbcf540d236608c52e6b67926d8ea2f2afb69739a3886b8d82d71887",
+      "sketches": [
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图1",
+          "parent": "凸台-拉伸1",
+          "status": 3
+        },
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图2",
+          "parent": "切除-拉伸1",
+          "status": 3
+        }
+      ],
+      "source_sha256": "5e635bacac618f54fc9ff96da6738be8516d16e5ac02d96e19eaf00b51b66e41",
+      "targets_mm": {
+        "hole": 11.4,
+        "pcd": 76.0
+      },
+      "volume_mm3": 6189.063191278035
+    },
+    "make-e868e4b5e944567176e9": {
+      "assembly": {
+        "added": [],
+        "after": [],
+        "axis_conflicts": [],
+        "before": [],
+        "direct_mates": 8,
+        "impact": "review",
+        "instances": [
+          "7齿轮轴轴套-1",
+          "7齿轮轴轴套-2",
+          "7齿轮轴轴套-3",
+          "7齿轮轴轴套-4"
+        ],
+        "job": "context-bc521e2d69b009fabd03",
+        "mobility_review": 26,
+        "moved_or_status": [
+          {
+            "component": "7齿轮轴轴套-4",
+            "rotated": false,
+            "shift_mm": 0.9999999999999574,
+            "status": [
+              2,
+              2
+            ]
+          }
+        ],
+        "read_issues": [
+          0,
+          0
+        ],
+        "rebuild": [
+          true,
+          true
+        ],
+        "root": "装配体1.SLDASM",
+        "sketch_failures": 9,
+        "sketch_gate": "blocked",
+        "source_files": 19,
+        "source_job": "cg03-bush-01",
+        "static_gate": "review",
+        "unmeasured_axes": 3,
+        "warnings": 0
+      },
+      "cold_reopen": "verified",
+      "edits": [
+        {
+          "from": 18,
+          "name": "D2@草图1",
+          "to": 18.2,
+          "unit": "mm"
+        },
+        {
+          "from": 20,
+          "name": "D1@草图1",
+          "to": 20.4,
+          "unit": "mm"
+        },
+        {
+          "from": 21,
+          "name": "D1@凸台-拉伸1",
+          "to": 22,
+          "unit": "mm"
+        }
+      ],
+      "forward_trials": 3,
+      "id": "make-e868e4b5e944567176e9",
+      "learn": "learn-f742211e973c5ea276bd",
+      "observed_box_mm": [
+        22,
+        20.4,
+        20.4
+      ],
+      "post": "post-e868e4b5e944567176e9",
+      "reverse_trials": 3,
+      "sha256": "f56f4f13998a368fd7c8fe8b608c84797437d04af5758beac64ee91b98525e28",
+      "sketches": [
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图1",
+          "parent": "凸台-拉伸1",
+          "status": 3
+        }
+      ],
+      "source_sha256": "21d4ac6d5d93f355170fcf2f93e23dec03496ad40ea7124e1d7898301f8d552c",
+      "targets_mm": {
+        "bore": 18.2,
+        "length": 22.0,
+        "outside": 20.4
+      },
+      "volume_mm3": 1467.3122647856471
+    },
+    "make-eeea3f274efc1e4854b2": {
+      "assembly": {
+        "added": [],
+        "after": [],
+        "axis_conflicts": [],
+        "before": [],
+        "direct_mates": 8,
+        "impact": "review",
+        "instances": [
+          "7齿轮轴轴套-1",
+          "7齿轮轴轴套-2",
+          "7齿轮轴轴套-3",
+          "7齿轮轴轴套-4"
+        ],
+        "job": "context-b7df4b44757a6064fad2",
+        "mobility_review": 26,
+        "moved_or_status": [
+          {
+            "component": "7齿轮轴轴套-4",
+            "rotated": false,
+            "shift_mm": 0.9999999999999574,
+            "status": [
+              2,
+              2
+            ]
+          }
+        ],
+        "read_issues": [
+          0,
+          0
+        ],
+        "rebuild": [
+          true,
+          true
+        ],
+        "root": "装配体1.SLDASM",
+        "sketch_failures": 9,
+        "sketch_gate": "blocked",
+        "source_files": 19,
+        "source_job": "cg03-bush-01",
+        "static_gate": "review",
+        "unmeasured_axes": 3,
+        "warnings": 0
+      },
+      "cold_reopen": "verified",
+      "edits": [
+        {
+          "from": 20,
+          "name": "D1@草图1",
+          "to": 20.4,
+          "unit": "mm"
+        },
+        {
+          "from": 21,
+          "name": "D1@凸台-拉伸1",
+          "to": 22,
+          "unit": "mm"
+        }
+      ],
+      "forward_trials": 2,
+      "id": "make-eeea3f274efc1e4854b2",
+      "learn": "learn-f742211e973c5ea276bd",
+      "observed_box_mm": [
+        22,
+        20.4,
+        20.4
+      ],
+      "post": "post-eeea3f274efc1e4854b2",
+      "reverse_trials": 2,
+      "sha256": "0946195ac2dbfb3296ef5c0ca56fc159725b925cf42226ce32fec41bd09740a5",
+      "sketches": [
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图1",
+          "parent": "凸台-拉伸1",
+          "status": 3
+        }
+      ],
+      "source_sha256": "21d4ac6d5d93f355170fcf2f93e23dec03496ad40ea7124e1d7898301f8d552c",
+      "targets_mm": {
+        "length": 22.0,
+        "outside": 20.4
+      },
+      "volume_mm3": 1592.4104842515944
+    },
+    "make-f4520c484c155d0a77bc": {
+      "assembly": {
+        "added": [],
+        "after": [],
+        "axis_conflicts": [],
+        "before": [],
+        "direct_mates": 8,
+        "impact": "review",
+        "instances": [
+          "7齿轮轴轴套-1",
+          "7齿轮轴轴套-2",
+          "7齿轮轴轴套-3",
+          "7齿轮轴轴套-4"
+        ],
+        "job": "context-ff54a22ac66194cc8f49",
+        "mobility_review": 26,
+        "moved_or_status": [],
+        "read_issues": [
+          0,
+          0
+        ],
+        "rebuild": [
+          true,
+          true
+        ],
+        "root": "装配体1.SLDASM",
+        "sketch_failures": 9,
+        "sketch_gate": "blocked",
+        "source_files": 19,
+        "source_job": "cg03-bush-01",
+        "static_gate": "review",
+        "unmeasured_axes": 3,
+        "warnings": 0
+      },
+      "cold_reopen": "verified",
+      "edits": [
+        {
+          "from": 20,
+          "name": "D1@草图1",
+          "to": 20.4,
+          "unit": "mm"
+        }
+      ],
+      "forward_trials": 1,
+      "id": "make-f4520c484c155d0a77bc",
+      "learn": "learn-f742211e973c5ea276bd",
+      "observed_box_mm": [
+        21,
+        20.4,
+        20.4
+      ],
+      "post": "post-f4520c484c155d0a77bc",
+      "reverse_trials": 1,
+      "sha256": "867afad972dd3240eb87a1dac96adf9aca0cc497bbaaa73f9afc6a911fef3eed",
+      "sketches": [
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图1",
+          "parent": "凸台-拉伸1",
+          "status": 3
+        }
+      ],
+      "source_sha256": "21d4ac6d5d93f355170fcf2f93e23dec03496ad40ea7124e1d7898301f8d552c",
+      "targets_mm": {
+        "outside": 20.4
+      },
+      "volume_mm3": 1520.028189512886
+    },
+    "make-f99a4ec3c65872d4e261": {
+      "assembly": {
+        "added": [
+          {
+            "assembly": "蜗轮减速器.SLDASM",
+            "code": 51,
+            "config": "默认",
+            "name": "重合24"
+          },
+          {
+            "assembly": "蜗轮减速器.SLDASM",
+            "code": 51,
+            "config": "默认",
+            "name": "重合25"
+          }
+        ],
+        "after": [
+          {
+            "assembly": "蜗轮减速器.SLDASM",
+            "code": 51,
+            "config": "默认",
+            "name": "重合24"
+          },
+          {
+            "assembly": "蜗轮减速器.SLDASM",
+            "code": 51,
+            "config": "默认",
+            "name": "重合25"
+          }
+        ],
+        "axis_conflicts": [],
+        "before": [],
+        "direct_mates": 4,
+        "impact": "new_or_changed_fault",
+        "instances": [
+          "20键28X16X90-1"
+        ],
+        "job": "context-a525a8d7f46aeb7e1166",
+        "mobility_review": 64,
+        "moved_or_status": [
+          {
+            "component": "17蜗轮轴-1",
+            "rotated": false,
+            "shift_mm": 0.0,
+            "status": [
+              3,
+              4
+            ]
+          },
+          {
+            "component": "20键28X16X90-1",
+            "rotated": false,
+            "shift_mm": 0.20000000000015916,
+            "status": [
+              3,
+              4
+            ]
+          },
+          {
+            "component": "3前盖-1",
+            "rotated": false,
+            "shift_mm": 0.0,
+            "status": [
+              3,
+              4
+            ]
+          }
+        ],
+        "read_issues": [
+          2,
+          2
+        ],
+        "rebuild": [
+          true,
+          true
+        ],
+        "root": "蜗轮减速器.SLDASM",
+        "sketch_failures": 6,
+        "sketch_gate": "blocked",
+        "source_files": 30,
+        "source_job": "cg09-asm-1",
+        "static_gate": "blocked",
+        "unmeasured_axes": 0,
+        "warnings": 0
+      },
+      "cold_reopen": "verified",
+      "edits": [
+        {
+          "from": 14,
+          "name": "D1@草图1",
+          "to": 14.2,
+          "unit": "mm"
+        }
+      ],
+      "forward_trials": 1,
+      "id": "make-f99a4ec3c65872d4e261",
+      "learn": "learn-dcf9e157852ba75f7498",
+      "observed_box_mm": [
+        90,
+        16,
+        28.4
+      ],
+      "post": "post-f99a4ec3c65872d4e261",
+      "reverse_trials": 1,
+      "sha256": "a283cdb9fc7e00df353aaeb64e650b6c70d9c5cf993be60610e025bd6e0c465e",
+      "sketches": [
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图1",
+          "parent": "凸台-拉伸1",
+          "status": 3
+        }
+      ],
+      "source_sha256": "af7e1face5856f3834d7542a0a5850e58bfb964d88f0d3d4bba6b47376e50ac0",
+      "targets_mm": {
+        "z": 28.4
+      },
+      "volume_mm3": 38103.85418591455
+    },
+    "make-fce6e51f0a4fd74cb0b4": {
+      "assembly": {
+        "added": [],
+        "after": [],
+        "axis_conflicts": [],
+        "before": [],
+        "direct_mates": 8,
+        "impact": "review",
+        "instances": [
+          "7齿轮轴轴套-1",
+          "7齿轮轴轴套-2",
+          "7齿轮轴轴套-3",
+          "7齿轮轴轴套-4"
+        ],
+        "job": "context-f0f5a9fa5f2f66ac820f",
+        "mobility_review": 26,
+        "moved_or_status": [
+          {
+            "component": "7齿轮轴轴套-4",
+            "rotated": false,
+            "shift_mm": 0.9999999999999574,
+            "status": [
+              2,
+              2
+            ]
+          }
+        ],
+        "read_issues": [
+          0,
+          0
+        ],
+        "rebuild": [
+          true,
+          true
+        ],
+        "root": "装配体1.SLDASM",
+        "sketch_failures": 9,
+        "sketch_gate": "blocked",
+        "source_files": 19,
+        "source_job": "cg03-bush-01",
+        "static_gate": "review",
+        "unmeasured_axes": 3,
+        "warnings": 0
+      },
+      "cold_reopen": "verified",
+      "edits": [
+        {
+          "from": 18,
+          "name": "D2@草图1",
+          "to": 18.2,
+          "unit": "mm"
+        },
+        {
+          "from": 21,
+          "name": "D1@凸台-拉伸1",
+          "to": 22,
+          "unit": "mm"
+        }
+      ],
+      "forward_trials": 2,
+      "id": "make-fce6e51f0a4fd74cb0b4",
+      "learn": "learn-f742211e973c5ea276bd",
+      "observed_box_mm": [
+        22,
+        20,
+        20
+      ],
+      "post": "post-fce6e51f0a4fd74cb0b4",
+      "reverse_trials": 2,
+      "sha256": "4dbf873ea8424b6fb835c9e7a59db6d276b7651f23ce4f77bbf15be526de931d",
+      "sketches": [
+        {
+          "fixed": 0,
+          "kind": "ProfileFeature",
+          "name": "草图1",
+          "parent": "凸台-拉伸1",
+          "status": 3
+        }
+      ],
+      "source_sha256": "21d4ac6d5d93f355170fcf2f93e23dec03496ad40ea7124e1d7898301f8d552c",
+      "targets_mm": {
+        "bore": 18.2,
+        "length": 22.0
+      },
+      "volume_mm3": 1188.0875097345893
+    }
+  },
+  "version": "0.5.0"
+}

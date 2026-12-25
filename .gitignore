@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pyo
+.ruff_cache/
+.pytest_cache/
+*.tmp
+*.log
+app/bin/swjob.exe
+app/bin/SwJob.Core.dll
+app/bin/*.pdb
+.DS_Store
+Thumbs.db

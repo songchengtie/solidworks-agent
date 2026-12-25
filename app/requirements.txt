@@ -1,0 +1,5 @@
+numpy==2.4.6
+mcp==1.28.1
+pywin32==312; sys_platform == "win32"
+pypdfium2==5.11.0
+Pillow==11.3.0
