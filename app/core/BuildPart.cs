@@ -10,6 +10,25 @@ using static SwJob.Util;
 namespace SwJob {
 
 public sealed partial class Plan {
+    static void CheckCircles(object[] circs,string file,string title){
+        var parsed=new List<double[]>();
+        foreach(var a in circs){
+            var v=Numbers(a);Check(v.Length==3&&v[2]>0,"bad_circle",file);
+            parsed.Add(v);
+        }
+        for(int i=0;i<parsed.Count;i++){
+            double r1=parsed[i][2]*0.5;
+            for(int j=i+1;j<parsed.Count;j++){
+                double r2=parsed[j][2]*0.5;
+                double dx=parsed[i][0]-parsed[j][0],dy=parsed[i][1]-parsed[j][1];
+                double dist=Math.Sqrt(dx*dx+dy*dy);
+                bool intersecting=dist<r1+r2-1e-6&&dist>Math.Abs(r1-r2)+1e-6;
+                bool duplicate=dist<=1e-6&&Math.Abs(r1-r2)<=1e-6;
+                Check(!intersecting&&!duplicate,"overlapping_circles",
+                    file+" "+title+" 草图内两圆相交或重合（请拆分为两步特征或改用 contours）");
+            }
+        }
+    }
     // Build a verified reference-derived part or a new part from a checked template.
     static void BuildPlan(D s,HashSet<string> files,SortedDictionary<string,string> inputs){
         s.Only("op file config reference reference_sha256 origin template template_sha256 database material features copy expect trials");
@@ -63,7 +82,9 @@ public sealed partial class Plan {
                     foreach(var sec in secs){
                         sec.Only("pos polygons circles slots contours");
                         sec.N("pos");
-                        Check(sec.Arr("polygons",true).Length+sec.Arr("circles",true).Length+sec.Items("slots",true).Length+sec.Items("contours",true).Length>0,"no_profile",file);
+                        var scircs=sec.Arr("circles",true);
+                        CheckCircles(scircs,file,f.S("title"));
+                        Check(sec.Arr("polygons",true).Length+scircs.Length+sec.Items("slots",true).Length+sec.Items("contours",true).Length>0,"no_profile",file);
                     }
                     continue;
                 }
@@ -160,9 +181,7 @@ public sealed partial class Plan {
                     Check(pts.Length>=3&&pts.Length<=1000&&pts.All(pt=>pt.Length==2)&&
                         !pts.Where((pt,i)=>pt.SequenceEqual(pts[(i+1)%pts.Length])).Any(),"bad_profile",file);
                 }
-                foreach(var a in circs){
-                    var v=Numbers(a);Check(v.Length==3&&v[2]>0,"bad_circle",file);
-                }
+                CheckCircles(circs,file,f.S("title"));
                 foreach(var sl in slots){
                     string skind=sl.S("kind","straight");
                     Check(skind=="straight"||skind=="arc","bad_slot",file);
@@ -204,14 +223,6 @@ public sealed partial class Batch {
         Check(name==s.S("material")&&CI.Equals(Path.GetFileNameWithoutExtension(db),s.S("database")),
             "material_mismatch",s.S("file")+" 实际 "+db+" / "+name);
     }
-    [StructLayout(LayoutKind.Sequential)] struct InputInfo {public uint Size,At;}
-    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref InputInfo info);
-    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
-    static uint InputTime(){
-        var input=new InputInfo{Size=(uint)Marshal.SizeOf(typeof(InputInfo))};
-        Check(GetLastInputInfo(ref input),"input_state","无法确认新件创建期间的输入状态");
-        return input.At;
-    }
     // SW 32.5 sets UserControl and Visible during NewDocument even for an invisible document.
     // Never clear a preexisting takeover flag. Only reclaim immediately after that synchronous call,
     // with no interactive input, no other docs and the untouched blank as the sole returned document.
@@ -229,9 +240,10 @@ public sealed partial class Batch {
         var frame=(IFrame)Sw.Frame();
         IntPtr handle=new IntPtr(frame.GetHWndx64());
         bool hidden=handle!=IntPtr.Zero&&frame.KeepInvisible&&!Sw.Visible&&!IsWindowVisible(handle);
-        C.Report("build_part.created",new{visible=Sw.Visible,control=flag,active=true,docs=1,input_unchanged=pristine,hidden});
+        bool bgFrame=AllowFrame&&!IsSwForeground(C.Pid);
+        C.Report("build_part.created",new{visible=Sw.Visible,control=flag,active=true,docs=1,input_unchanged=pristine,hidden,bg_frame=bgFrame});
         if(flag){
-            Check(((pristine&&InputTime()==input)||(hidden&&!IsWindowVisible(handle)&&!Sw.Visible))&&Sw.GetProcessID()==C.Pid&&!doc.GetSaveFlag()&&Sw.GetDocumentCount()==1,
+            Check(((pristine&&InputTime()==input)||(hidden&&!IsWindowVisible(handle)&&!Sw.Visible)||bgFrame)&&Sw.GetProcessID()==C.Pid&&!doc.GetSaveFlag()&&Sw.GetDocumentCount()==1,
                 "taken_over","创建空白件期间有交互，未更改控制权");
             Sw.UserControl=false;
         }

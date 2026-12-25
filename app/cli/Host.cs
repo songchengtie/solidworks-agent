@@ -212,6 +212,10 @@ internal sealed partial class Host {
         C.Report("cleanup.references");
         Batch.DrainObjects();
         b.Close();b=null;
+        if(Env("SWJOB_ALLOW_FRAME")=="1"){
+            if(sw.UserControl&&!Batch.IsSwForeground(proc.Id))sw.UserControl=false;
+            if(sw.Visible&&!sw.UserControl)sw.Visible=false;
+        }
         RestoreFrame();
         if(!String.IsNullOrEmpty(cwd)&&Directory.Exists(cwd))sw.SetCurrentWorkingDirectory(cwd);
         Summary["cwd_restored"]=CI.Equals(cwd,sw.GetCurrentWorkingDirectory());

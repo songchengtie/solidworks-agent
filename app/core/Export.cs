@@ -166,7 +166,9 @@ public sealed partial class Batch {
             var active=Sw.ActiveDoc as IModelDoc2;
             if(active==null||!Same(active.GetPathName(),doc.GetPathName())){
                 int actErr=0;
+                uint actInput=InputTime();
                 var activated=Sw.ActivateDoc3(doc.GetTitle(),true,0,ref actErr) as IModelDoc2;
+                ReclaimControl(actInput,"export.activate");
                 Check(activated!=null&&actErr==0,"activate_document",doc.GetTitle());
             }
             bool ok;
@@ -231,16 +233,30 @@ public sealed partial class Batch {
             default:return key;
         }
     }
+    static void ReadPngSize(string path,out int w,out int h){
+        w=0;h=0;
+        try{
+            var hdr=new byte[24];
+            using(var fs=File.OpenRead(path)){if(fs.Read(hdr,0,24)<24)return;}
+            if(hdr[0]!=0x89||hdr[1]!=0x50||hdr[2]!=0x4E||hdr[3]!=0x47)return;
+            w=(hdr[16]<<24)|(hdr[17]<<16)|(hdr[18]<<8)|hdr[19];
+            h=(hdr[20]<<24)|(hdr[21]<<16)|(hdr[22]<<8)|hdr[23];
+        }catch{}
+    }
     D ExportViewPng(IModelDoc2 doc,D v,string exportDir,string copyDir){
         string name=v.S("name"),viewKey=MapNamedView(v.S("view","iso"));
         var hidden=new List<IComponent2>();
         bool sectioned=false;
         var mvm=(IModelViewManager)doc.ModelViewManager;
         try{
+            PositionBackgroundFrame();
+            doc.Visible=true;
             var active=Sw.ActiveDoc as IModelDoc2;
             if(active==null||!Same(active.GetPathName(),doc.GetPathName())){
                 int actErr=0;
+                uint actInput=InputTime();
                 Sw.ActivateDoc3(doc.GetTitle(),true,0,ref actErr);
+                ReclaimControl(actInput,"export.view_activate");
             }
             if(doc is IAssemblyDoc asm&&v.ContainsKey("hide")){
                 var pats=Strings(v.Arr("hide"));
@@ -265,15 +281,24 @@ public sealed partial class Batch {
                 sectioned=mvm.CreateSectionView(data);
                 Check(sectioned,"section_failed",name+" / "+planeName);
             }
-            doc.ViewDisplayShaded();
-            if(v.B("edges",true)){
-                var mv=doc.ActiveView as IModelView;
-                if(mv!=null)mv.DisplayMode=5;
+            var mv=doc.ActiveView as IModelView;
+            if(mv!=null){
+                try{mv.FrameState=1;}catch{} // swWindowMaximized inside 1280x800 background frame
+                try{mv.EnableGraphicsUpdate=true;}catch{}
             }
+            doc.ViewDisplayShaded();
+            if(v.B("edges",true)&&mv!=null)mv.DisplayMode=5;
             doc.ShowNamedView2(viewKey,-1);
             doc.ViewZoomtofit2();
             doc.GraphicsRedraw2();
-            return ExportSingleFile(doc,name,".png",exportDir,copyDir);
+            System.Windows.Forms.Application.DoEvents();
+            System.Threading.Thread.Sleep(250);
+            doc.GraphicsRedraw2();
+            System.Windows.Forms.Application.DoEvents();
+            var row=ExportSingleFile(doc,name,".png",exportDir,copyDir);
+            ReadPngSize(row.S("job_path"),out int pw,out int ph);
+            row["width"]=pw;row["height"]=ph;
+            return row;
         }finally{
             if(sectioned)try{mvm.RemoveSectionView();}catch{}
             foreach(var c in hidden)try{c.Visible=1;}catch{}
@@ -290,72 +315,88 @@ public sealed partial class Batch {
             string fullCopy=Path.GetFullPath(copyDir);
             Check(!fullCopy.StartsWith(C.Work,StringComparison.OrdinalIgnoreCase),"bad_out_dir","out_dir 不能位于工作目录内");
         }
-        var doc=OpenReadCached(s,out bool wasRebuilt);
-        Check(doc.IsOpenedReadOnly(),"not_readonly",file);
-        bool rebuilt=EnsureRebuild(doc,s.S("rebuild","auto"),wasRebuilt);
-        if(rebuilt&&s.S("rebuild","auto")=="full")cachedReadRebuilt=true;
-        CheckDocs();
-        var formats=Strings(s.Arr("formats",true));
-        bool stripDxf=s.B("strip_dxf_watermark",true);
-        var stem=Path.GetFileNameWithoutExtension(file);
-        var exported=new List<D>();
-        D mass=null,bom=null;
-        foreach(var fmt in formats){
-            C.CancelPoint();
-            string low=fmt.ToLowerInvariant();
-            if(low=="mass"){mass=ReadMassProps(doc);continue;}
-            if(low=="bom"){bom=ReadBom(doc);continue;}
-            string ext=low=="step"?".STEP":low=="stl"?".STL":low=="dxf"?".DXF":".PDF";
-            C.Report("export.file",new{file,format=low});
-            exported.Add(ExportSingleFile(doc,stem,ext,exportDir,copyDir,stripDxf));
-        }
-        foreach(var v in s.Items("views",true)){
-            C.CancelPoint();
-            C.Report("export.view",new{file,name=v.S("name")});
-            exported.Add(ExportViewPng(doc,v,exportDir,copyDir));
-        }
-        var partReports=new List<D>();
-        var partSpecs=s.Items("parts",true);
-        if(partSpecs.Length>0){
-            var loaded=Values(Sw.GetDocuments()).Cast<IModelDoc2>().ToList();
-            foreach(var ps in partSpecs){
-                C.CancelPoint();
-                string pf=RelPath(ps.S("file"));
-                string pcfg=ps.S("config","");
-                string pFull=C.FileOf(pf);
-                var pdoc=loaded.FirstOrDefault(d=>!String.IsNullOrEmpty(d.GetPathName())&&Same(d.GetPathName(),pFull))
-                    ??loaded.FirstOrDefault(d=>CI.Equals(Path.GetFileName(d.GetPathName()),Path.GetFileName(pf)));
-                if(pdoc==null){
-                    int err=0,warn=0;
-                    pdoc=Sw.OpenDoc6(pFull,1,3,pcfg,ref err,ref warn) as IModelDoc2;
-                    Check(pdoc!=null&&err==0,"open_failed",pf+" err="+err);
+        var viewItems=s.Items("views",true);
+        bool enteredFrame=false;
+        try{
+            if(viewItems.Length>0){
+                enteredFrame=EnterGraphicsFrame("export_views");
+                if(cachedReadDoc!=null){
+                    bool hasView=false;
+                    try{hasView=cachedReadDoc.ActiveView!=null;}catch{hasView=false;}
+                    if(!hasView){Close();}
                 }
-                if(pcfg!=""&&Active(pdoc)!=pcfg){
-                    Check(pdoc.ShowConfiguration2(pcfg)&&Active(pdoc)==pcfg,"wrong_config",pf+" "+pcfg);
-                    pdoc.ForceRebuild3(false);
-                }
-                var pExports=new List<D>();
-                D pMass=null;
-                string pStem=Path.GetFileNameWithoutExtension(pf);
-                foreach(var fmt in Strings(ps.Arr("formats"))){
-                    string low=fmt.ToLowerInvariant();
-                    if(low=="mass"){pMass=ReadMassProps(pdoc);continue;}
-                    string ext=low=="step"?".STEP":low=="stl"?".STL":".DXF";
-                    C.Report("export.part",new{file=pf,format=low});
-                    pExports.Add(ExportSingleFile(pdoc,pStem,ext,exportDir,copyDir,stripDxf));
-                }
-                partReports.Add(new D{{"file",pf},{"config",Active(pdoc)},{"mass",pMass},{"files",pExports}});
             }
+            var doc=OpenReadCached(s,out bool wasRebuilt);
+            Check(doc.IsOpenedReadOnly(),"not_readonly",file);
+            bool rebuilt=EnsureRebuild(doc,s.S("rebuild","auto"),wasRebuilt);
+            if(rebuilt&&s.S("rebuild","auto")=="full")cachedReadRebuilt=true;
+            CheckDocs();
+            var formats=Strings(s.Arr("formats",true));
+            bool stripDxf=s.B("strip_dxf_watermark",true);
+            var stem=Path.GetFileNameWithoutExtension(file);
+            var exported=new List<D>();
+            D mass=null,bom=null;
+            foreach(var fmt in formats){
+                C.CancelPoint();
+                string low=fmt.ToLowerInvariant();
+                if(low=="mass"){mass=ReadMassProps(doc);continue;}
+                if(low=="bom"){bom=ReadBom(doc);continue;}
+                string ext=low=="step"?".STEP":low=="stl"?".STL":low=="dxf"?".DXF":".PDF";
+                C.Report("export.file",new{file,format=low});
+                exported.Add(ExportSingleFile(doc,stem,ext,exportDir,copyDir,stripDxf));
+            }
+            foreach(var v in viewItems){
+                C.CancelPoint();
+                C.Report("export.view",new{file,name=v.S("name")});
+                exported.Add(ExportViewPng(doc,v,exportDir,copyDir));
+            }
+            var partReports=new List<D>();
+            var partSpecs=s.Items("parts",true);
+            if(partSpecs.Length>0){
+                var loaded=Values(Sw.GetDocuments()).Cast<IModelDoc2>().ToList();
+                foreach(var ps in partSpecs){
+                    C.CancelPoint();
+                    string pf=RelPath(ps.S("file"));
+                    string pcfg=ps.S("config","");
+                    string pFull=C.FileOf(pf);
+                    var pdoc=loaded.FirstOrDefault(d=>!String.IsNullOrEmpty(d.GetPathName())&&Same(d.GetPathName(),pFull))
+                        ??loaded.FirstOrDefault(d=>CI.Equals(Path.GetFileName(d.GetPathName()),Path.GetFileName(pf)));
+                    if(pdoc==null){
+                        int err=0,warn=0;
+                        uint pInput=InputTime();
+                        pdoc=Sw.OpenDoc6(pFull,1,3,pcfg,ref err,ref warn) as IModelDoc2;
+                        ReclaimControl(pInput,"export.open_part");
+                        Check(pdoc!=null&&err==0,"open_failed",pf+" err="+err);
+                    }
+                    if(pcfg!=""&&Active(pdoc)!=pcfg){
+                        Check(pdoc.ShowConfiguration2(pcfg)&&Active(pdoc)==pcfg,"wrong_config",pf+" "+pcfg);
+                        pdoc.ForceRebuild3(false);
+                    }
+                    var pExports=new List<D>();
+                    D pMass=null;
+                    string pStem=Path.GetFileNameWithoutExtension(pf);
+                    foreach(var fmt in Strings(ps.Arr("formats"))){
+                        string low=fmt.ToLowerInvariant();
+                        if(low=="mass"){pMass=ReadMassProps(pdoc);continue;}
+                        string ext=low=="step"?".STEP":low=="stl"?".STL":".DXF";
+                        C.Report("export.part",new{file=pf,format=low});
+                        pExports.Add(ExportSingleFile(pdoc,pStem,ext,exportDir,copyDir,stripDxf));
+                    }
+                    partReports.Add(new D{{"file",pf},{"config",Active(pdoc)},{"mass",pMass},{"files",pExports}});
+                }
+            }
+            if(copyDir!=""){
+                Directory.CreateDirectory(copyDir);
+                if(mass!=null)Write(Path.Combine(copyDir,Base(stem+"_mass.json")),mass);
+                if(bom!=null)Write(Path.Combine(copyDir,Base(stem+"_bom.json")),bom);
+            }
+            CheckDocs();
+            string tag="export-"+(C.Index+1);
+            C.SaveArtifact(tag,new{file,config=Active(doc),rebuilt,saved=false,out_dir=copyDir,mass,bom,files=exported,parts=partReports});
+            return new{file,config=Active(doc),rebuilt,saved=false,exported=exported.Count,parts=partReports.Count,has_mass=mass!=null,has_bom=bom!=null,report=tag+".json"};
+        }finally{
+            if(enteredFrame)ExitGraphicsFrame();
         }
-        if(copyDir!=""){
-            Directory.CreateDirectory(copyDir);
-            if(mass!=null)Write(Path.Combine(copyDir,Base(stem+"_mass.json")),mass);
-            if(bom!=null)Write(Path.Combine(copyDir,Base(stem+"_bom.json")),bom);
-        }
-        CheckDocs();
-        string tag="export-"+(C.Index+1);
-        C.SaveArtifact(tag,new{file,config=Active(doc),rebuilt,saved=false,out_dir=copyDir,mass,bom,files=exported,parts=partReports});
-        return new{file,config=Active(doc),rebuilt,saved=false,exported=exported.Count,parts=partReports.Count,has_mass=mass!=null,has_bom=bom!=null,report=tag+".json"};
     }
 }
 }

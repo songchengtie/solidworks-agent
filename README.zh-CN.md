@@ -1,6 +1,6 @@
 # SolidWorks Agent — 面向 AI 编程代理的 SolidWorks 2024 进程内自动化 CLI 与 MCP 服务器
 
-> **Beta `v1.1.0-beta.1`** · [English README](README.md) · [Phase 1–3 全量实测报告](docs/benchmarks-v1.1.0-beta.1.zh-CN.md) · [第 15 届国赛完整盲测报告](docs/exam15-blind-benchmark.zh-CN.md) · [更新日志](CHANGELOG.md) · **许可协议**：[非商业协议（严禁未授权商用，违者必究）](LICENSE)
+> **正式版 `v1.2.0`** · [English README](README.md) · [Phase 1–3 全量实测报告](docs/benchmarks-v1.1.0-beta.1.zh-CN.md) · [第 15 届国赛完整盲测报告](docs/exam15-blind-benchmark.zh-CN.md) · [更新日志](CHANGELOG.md) · **许可协议**：[非商业协议（严禁未授权商用，违者必究）](LICENSE)
 
 **SolidWorks Agent**（命令行入口 `swjob` / `swmodel`）是一套面向 Windows x64 + SOLIDWORKS 2024 的**进程内 C# 自动化运行时、CLI 工具与 MCP 服务器**，专为 AI 编程代理（**Claude Code、Codex、Antigravity、Gemini CLI、Cursor、Hermes**）与机器人/机械工程研发团队打造。通过声明式 JSON 清单即可在隔离副本与独立后台 SolidWorks 进程内完成参数化建模、200+ 文件大装配改型、真增量局部重采、干涉检查、国标 2D 工程图与一键加工包导出，并强制执行**独立进程冷复开验收（`verification="verified"`）**、**全草图完全定义门禁（`status=3, fixed=0`）**与**手绘系统设置自动还原**。
 
@@ -20,7 +20,8 @@
   - **第 16 届国赛（摆动液压缸核心组件）**：**15.75 min**、**6/6 零重试一次通过**、3 件总体积误差 **`-0.11%`**（主缸体 `-0.007%`）、**0 干涉**、11/11 草图全定义。
   - **第 18 届国赛（联轴器组件同模型 A/B 对照）**：相比传统脚本 6 次 COM 崩溃降至 **0 崩溃**、**0 干涉**、13/13 草图全定义，并附完整装配感知/网格/离线渲染回执。
 - **真实 17T : 136T 舵轮齿轮传动实测**：导入无草图 STEP 136T 大齿 + 17T 小齿（中心距 `45.9 mm`），通过 `turn method="angle"` 驱动 17T 旋转 `-40.000000°` → 136T 同步旋转 **`+5.000000°`**（精确 `17:136` 传动比，平移误差 `0.000000 mm`）。
-- **自动化质量门禁**：**198 / 198** 离线回归全绿，C# `/warn:4 /warnaserror+` 零告警，`ruff` 零报错。
+- **自动化质量门禁**：**202 / 202** 离线回归全绿，C# `/warn:4 /warnaserror+` 零告警，`ruff` 零报错。
+- **v1.2.0 工程图与渲染实机闭环**：在 SW 2024 SP5.0 上对第 15 届 33 实例总装 `JJ.SLDASM` 重出 A1 `1:1` 工程图（`ZPTZ.SLDDRW`/`.dwg`/`.pdf`）与三向着色带边线 PNG（`734×666`）：4 视图高精度 HLR 投影线完整清晰（`193/123/133/263` 边）、17 序号球、30 行 BOM 与标题栏 `1:1` 精确生效，无焦点抢占且零残余进程。
 
 ---
 
@@ -41,7 +42,7 @@ cd solidworks-agent
 .\app\build.ps1 -DirectOnly
 .\swjob.cmd doctor --json
 
-# 跑 198 项离线回归（不启动 SolidWorks）
+# 跑 202 项离线回归（不启动 SolidWorks）
 python app\tests\offline.py
 python app\tests\offline_native.py
 python app\tests\offline_migration.py
@@ -54,12 +55,12 @@ python -m unittest discover -s app\tests -p "test_*.py"
 
 ---
 
-## Beta 已知限制（计划 `v1.2` 修复）
+## v1.2.0 已修复项与当前边界
 
-1. **【P0】** `KeepInvisible=true` 后台隐藏模式下，2D 工程图视图投影边线与 3D PNG 导出为空白；且 `SWJOB_ALLOW_FRAME=1` 在 SW 2024 自动置位 `UserControl=true` 时误报 `taken_over`。
-2. **【P1】** `Contours()` 尚未把顶点写入 `placedIds`（`revolve`+`contours` 共用端点时可先将 `centerline` 外延 2 mm 规避）。
-3. **【P1】** `DrawingSheet.cs` `sheet_scale` 未强制覆盖模板默认视图比例（可在视图级显式指定 `scale`）。
-4. **【P2】** `Contours()` 超大圆心角圆弧约束及 `Drive()` `1e-8 m` 容差较严；`loft`/`pipe_sweep` 薄壁当前向外增厚。
+第 15 届国赛盲测暴露的 5 项缺陷已在 **`v1.2.0` 全部修复并实机验证**（A1 模板 `EditSheet` 退出编辑图纸格式态 + `edge_count > 0` 硬门禁、3D PNG 无焦点后台图形帧、`SWJOB_ALLOW_FRAME=1` 防误报 `taken_over`、视图后置 `sheet_scale` 覆写与 `UseSheetScale=1`、`Contours()` 写入 `placedIds` 与同心/大圆心角圆弧 5-DOF 约束、`Drive()` `1e-6 m` 容差及 `overlapping_circles` 离线预检）。当前边界说明：
+
+1. **含 3D 螺旋弹簧大装配的高精度 HLR 耗时**：开启解析高精度（`faceted=False`）对螺旋弹簧消隐计算较重，后续拟增设视图级 `draft_quality` 快速预览选项。
+2. **薄壁方向与仿真边界**：`loft`/`pipe_sweep` 薄壁当前向外增厚（`ThinType=0`）；复杂钣金折弯展开与 Simulation FEA 不在本二进制范围内。
 
 ---
 

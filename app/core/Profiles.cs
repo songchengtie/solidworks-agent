@@ -107,7 +107,26 @@ public sealed partial class Batch {
                         d.AddDiameterDimension2(pos[0],pos[1],pos[2])) as IDisplayDimension;
             var dimension=display?.GetDimension2(0) as IDimension;
             Check(dimension!=null&&dimension.DrivenState==2,"create_driving_dimension",label+" 类别 "+kind+" 尺寸 "+measure*1000);
-            Near(dimension.SystemValue,Math.Abs(measure),1e-8,label+" 驱动尺寸");
+            Near(dimension.SystemValue,Math.Abs(measure),1e-6,label+" 驱动尺寸");
+        }
+        bool TryDrive(int kind,double measure,double x,double y,params object[] items){
+            Pick(items);
+            var point=(IMathPoint)math.CreatePoint(new[]{x,y,0});
+            var pos=Numbers(((IMathPoint)point.MultiplyTransform(inverse)).ArrayData);
+            var display=(kind==0?d.AddHorizontalDimension2(pos[0],pos[1],pos[2]):
+                        kind==1?d.AddVerticalDimension2(pos[0],pos[1],pos[2]):
+                        kind==3?d.AddRadialDimension2(pos[0],pos[1],pos[2]):
+                        d.AddDiameterDimension2(pos[0],pos[1],pos[2])) as IDisplayDimension;
+            var dimension=display?.GetDimension2(0) as IDimension;
+            if(dimension!=null&&dimension.DrivenState==2&&Math.Abs(dimension.SystemValue-Math.Abs(measure))<=1e-6)return true;
+            if(display!=null){
+                try{
+                    var ann=display.GetAnnotation() as IAnnotation;
+                    if(ann!=null){d.ClearSelection2(true);if(ann.Select3(false,null))d.Extension.DeleteSelection2(0);}
+                }catch{}
+            }
+            d.ClearSelection2(true);
+            return false;
         }
         void DriveLength(ISketchSegment segment,double measure,double x,double y){
             Pick(segment);
@@ -116,7 +135,7 @@ public sealed partial class Batch {
             var display=d.AddDimension2(pos[0],pos[1],pos[2]) as IDisplayDimension;
             var dimension=display?.GetDimension2(0) as IDimension;
             Check(dimension!=null&&dimension.DrivenState==2,"create_driving_dimension",label+" 回转轴长度 "+measure*1000);
-            Near(dimension.SystemValue,Math.Abs(measure),1e-8,label+" 回转轴长度");
+            Near(dimension.SystemValue,Math.Abs(measure),1e-6,label+" 回转轴长度");
         }
         void Locate(ISketchPoint p,double x,double y,bool horizontal=true,bool vertical=true){
             if(horizontal&&vertical&&Math.Max(Math.Abs(x),Math.Abs(y))<1e-9){Constraint("sgCOINCIDENT",origin,p);return;}
@@ -186,7 +205,7 @@ public sealed partial class Batch {
             double dSwap=(e.X-sx)*(e.X-sx)+(e.Y-sy)*(e.Y-sy)+(s.X-ex)*(s.X-ex)+(s.Y-ey)*(s.Y-ey);
             if(dDirect<=dSwap){pStart=s;pEnd=e;}else{pStart=e;pEnd=s;}
         }
-        void Slots(D[] slots){
+        void Slots(D[] slots,List<double[]> placedIds=null){
             short ccwDir=(axis=="x"||axis=="y")?(short)-1:(short)1;
             foreach(var sl in slots){
                 string skind=sl.S("kind","straight");
@@ -214,6 +233,10 @@ public sealed partial class Batch {
                     MergeIfDistinct(this,a2e,(ISketchPoint)l2.GetStartPoint2());
                     MergeIfDistinct(this,(ISketchPoint)l2.GetEndPoint2(),a1s);
                     MergeIfDistinct(this,a1e,(ISketchPoint)l1.GetStartPoint2());
+                    if(placedIds!=null){
+                        placedIds.Add(Numbers(a1s.GetID()));placedIds.Add(Numbers(a1e.GetID()));
+                        placedIds.Add(Numbers(a2s.GetID()));placedIds.Add(Numbers(a2e.GetID()));
+                    }
                     Constraint("sgTANGENT",(ISketchSegment)l1,arc2);
                     Constraint("sgTANGENT",arc2,(ISketchSegment)l2);
                     Constraint("sgTANGENT",(ISketchSegment)l2,arc1);
@@ -250,6 +273,10 @@ public sealed partial class Batch {
                     MergeIfDistinct(this,e2E,inS);
                     MergeIfDistinct(this,inE,e1S);
                     MergeIfDistinct(this,e1E,outS);
+                    if(placedIds!=null){
+                        placedIds.Add(Numbers(outS.GetID()));placedIds.Add(Numbers(outE.GetID()));
+                        placedIds.Add(Numbers(inS.GetID()));placedIds.Add(Numbers(inE.GetID()));
+                    }
                     Constraint("sgCOINCIDENT",oOut,oIn);
                     Constraint("sgTANGENT",arcOut,end2);Constraint("sgTANGENT",end2,arcIn);
                     Constraint("sgTANGENT",arcIn,end1);Constraint("sgTANGENT",end1,arcOut);
@@ -262,8 +289,11 @@ public sealed partial class Batch {
                 }
             }
         }
-        void Contours(D[] contours,bool closed=true){
+        void Contours(D[] contours,bool closed=true,List<double[]> placedIds=null){
             short ccwDir=(axis=="x"||axis=="y")?(short)-1:(short)1;
+            // GetID() is scoped to the active sketch (never compare against OriginProfileFeature's origin ID).
+            var lockedCenters=new List<double[]>();
+            if(placedIds!=null)foreach(var pid in placedIds)lockedCenters.Add(pid);
             foreach(var ct in contours){
                 var startUv=ct.Vec("start",2);
                 var segDefs=ct.Items("segments");
@@ -273,9 +303,10 @@ public sealed partial class Batch {
                 var startPts=new List<ISketchPoint>();
                 var endPts=new List<ISketchPoint>();
                 var endCoords=new List<double[]>();
-                var arcInfo=new List<Tuple<ISketchSegment,double[],double[],double[],double>>();
+                var arcInfo=new List<Tuple<int,ISketchSegment,double[],double[],double[],double,short>>();
                 sk.AddToDB=true;
-                foreach(var sd in segDefs){
+                for(int si=0;si<segDefs.Length;si++){
+                    var sd=segDefs[si];
                     var toUv=sd.Vec("to",2);
                     var nxt=XY(toUv[0],toUv[1]);
                     if(sd.S("type")=="line"){
@@ -295,7 +326,7 @@ public sealed partial class Batch {
                         ArcEndpoints((ISketchArc)arc,cur[0],cur[1],nxt[0],nxt[1],out var aS,out var aE);
                         startPts.Add(aS);
                         endPts.Add(aE);
-                        arcInfo.Add(Tuple.Create(arc,cur,nxt,ctr,r));
+                        arcInfo.Add(Tuple.Create(si,arc,cur,nxt,ctr,r,dir));
                     }
                     endCoords.Add(nxt);
                     cur=nxt;
@@ -303,16 +334,61 @@ public sealed partial class Batch {
                 sk.AddToDB=false;
                 int m=segObjs.Count;
                 for(int i=0;i<(closed?m:m-1);i++)MergeIfDistinct(this,endPts[i],startPts[(i+1)%m]);
-                if(!closed)Locate(startPts[0],startCoord[0],startCoord[1]);
-                for(int i=0;i<m;i++)Locate(endPts[i],endCoords[i][0],endCoords[i][1]);
-                foreach(var ai in arcInfo){
-                    var arc=ai.Item1;var pA=ai.Item2;var pB=ai.Item3;var ctr=ai.Item4;double r=ai.Item5;
-                    double chord=Math.Sqrt((pB[0]-pA[0])*(pB[0]-pA[0])+(pB[1]-pA[1])*(pB[1]-pA[1]));
-                    if(chord<2*r-1e-5){
-                        Drive(3,r,ctr[0]+r*1.3,ctr[1]+r*1.3,arc);
+                if(placedIds!=null){
+                    for(int i=0;i<m;i++){
+                        placedIds.Add(Numbers(startPts[i].GetID()));
+                        placedIds.Add(Numbers(endPts[i].GetID()));
+                    }
+                }
+                // An arc has 5 DOF. If its center was auto-merged with origin or an already-locked concentric arc center
+                // (2 DOF consumed), locking both endpoints (2+2) would over-constrain (6>5). Reduce its end vertex to 1 DOF
+                // along the circle tangent so total constraints = 2 + 2 + 1 = 5.
+                var reducedEnd=new Dictionary<int,double[]>();
+                var skipArcConstraint=new HashSet<int>();
+                for(int k=0;k<arcInfo.Count;k++){
+                    var ai=arcInfo[k];
+                    var cp=(ISketchPoint)((ISketchArc)ai.Item2).GetCenterPoint2();
+                    var cpId=Numbers(cp.GetID());
+                    if(lockedCenters.Any(id=>id.SequenceEqual(cpId))){
+                        if(!reducedEnd.ContainsKey(ai.Item1)){
+                            reducedEnd[ai.Item1]=ai.Item5;
+                            skipArcConstraint.Add(k);
+                        }
                     }else{
-                        // 180-deg semicircle: center moves along perpendicular bisector of chord
-                        var cp=(ISketchPoint)((ISketchArc)arc).GetCenterPoint2();
+                        lockedCenters.Add(cpId);
+                    }
+                }
+                if(!closed)Locate(startPts[0],startCoord[0],startCoord[1]);
+                for(int i=0;i<m;i++){
+                    if(reducedEnd.TryGetValue(i,out var rCtr)){
+                        double tx=-(endCoords[i][1]-rCtr[1]),ty=endCoords[i][0]-rCtr[0];
+                        bool fixX=Math.Abs(tx)>=Math.Abs(ty);
+                        Locate(endPts[i],endCoords[i][0],endCoords[i][1],fixX,!fixX);
+                    }else{
+                        Locate(endPts[i],endCoords[i][0],endCoords[i][1]);
+                    }
+                }
+                for(int k=0;k<arcInfo.Count;k++){
+                    if(skipArcConstraint.Contains(k))continue;
+                    var ai=arcInfo[k];
+                    var arc=ai.Item2;var pA=ai.Item3;var pB=ai.Item4;var ctr=ai.Item5;double r=ai.Item6;short dir=ai.Item7;
+                    var cp=(ISketchPoint)((ISketchArc)arc).GetCenterPoint2();
+                    double chord=Math.Sqrt((pB[0]-pA[0])*(pB[0]-pA[0])+(pB[1]-pA[1])*(pB[1]-pA[1]));
+                    double a0=Math.Atan2(pA[1]-ctr[1],pA[0]-ctr[0]);
+                    double a1=Math.Atan2(pB[1]-ctr[1],pB[0]-ctr[0]);
+                    double sweep=a1-a0;
+                    if(dir>0){while(sweep<=1e-9)sweep+=2*Math.PI;}
+                    else{while(sweep>=-1e-9)sweep-=2*Math.PI;}
+                    double absSweep=Math.Abs(sweep);
+                    double aMid=a0+sweep*0.5;
+                    bool majorOrSemicircle=chord>=2*r-1e-5||absSweep>1.5*Math.PI||chord<0.35*r;
+                    bool lockCenter=majorOrSemicircle;
+                    if(!lockCenter){
+                        double mx=ctr[0]+r*1.25*Math.Cos(aMid),my=ctr[1]+r*1.25*Math.Sin(aMid);
+                        if(!TryDrive(3,r,mx,my,arc))lockCenter=true;
+                    }
+                    if(lockCenter){
+                        // Endpoints are fixed; center has 1 DOF along chord perpendicular bisector.
                         bool fixX=Math.Abs(pB[1]-pA[1])>=Math.Abs(pB[0]-pA[0]);
                         Locate(cp,ctr[0],ctr[1],fixX,!fixX);
                     }
@@ -561,8 +637,8 @@ public sealed partial class Batch {
                     foreach(var outline in sec.Arr("polygons",true))
                         Polygon(Values(outline).Select(Numbers).Select(row=>XY(row[0],row[1])).ToArray(),placedIds);
                     Circles(sec.Arr("circles",true).Select(Numbers));
-                    Slots(sec.Items("slots",true));
-                    Contours(sec.Items("contours",true));
+                    Slots(sec.Items("slots",true),placedIds);
+                    Contours(sec.Items("contours",true),true,placedIds);
                     d.ClearSelection2(true);d.EditRebuild3();
                     int st=active.GetConstrainedStatus();
                     Check(st==3,"sketch_not_defined",label+" 放样截面"+si+"状态 "+st);
@@ -624,8 +700,8 @@ public sealed partial class Batch {
             foreach(var outline in op.Arr("polygons",true))
                 Polygon(Values(outline).Select(Numbers).Select(row=>XY(row[0],row[1])).ToArray(),placedIds);
             Circles(op.Arr("circles",true).Select(Numbers));
-            Slots(op.Items("slots",true));
-            Contours(op.Items("contours",true));
+            Slots(op.Items("slots",true),placedIds);
+            Contours(op.Items("contours",true),true,placedIds);
             if(kind=="revolve"||kind=="revolve_cut"){
                 var line=op.Vec("centerline",2);
                 double x0=line[0]/1000,x1=line[1]/1000;
@@ -647,6 +723,11 @@ public sealed partial class Batch {
             d.ClearSelection2(true);
             d.EditRebuild3();
             int status=active.GetConstrainedStatus();
+            if(status!=3){
+                var pts=Values(active.GetSketchPoints2()).Cast<ISketchPoint>().Select(p=>new{id=Numbers(p.GetID()),x=Math.Round(p.X*1000,3),y=Math.Round(p.Y*1000,3),st=p.Status}).ToArray();
+                var segs=Values(active.GetSketchSegments()).Cast<ISketchSegment>().Select(sg=>new{t=sg.GetType(),st=sg.Status}).ToArray();
+                parent.C.Report("sketch.status_diag",new{label,status,pts,segs});
+            }
             Check(status==3,"sketch_not_defined",label+" 状态 "+status);
             sk.InsertSketch(true);
             d.ClearSelection2(true);

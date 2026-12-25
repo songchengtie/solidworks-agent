@@ -70,7 +70,81 @@ public sealed partial class Batch {
     }
     public void Guard(){
         Check(Sw.GetProcessID()==C.Pid,"wrong_instance","自动化进程身份已改变");
+        if(Sw.Visible&&Sw.UserControl&&AllowFrame&&!IsSwForeground(C.Pid)){
+            Sw.UserControl=false;
+            C.Report("control.reclaimed",new{stage="guard",visible=Sw.Visible});
+        }
         Check(!(Sw.Visible && Sw.UserControl),"taken_over","实例已转入交互，保留现场");
+    }
+    [StructLayout(LayoutKind.Sequential)] struct InputInfo {public uint Size,At;}
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref InputInfo info);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hwnd,int nCmdShow);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd,IntPtr hwndInsertAfter,int x,int y,int cx,int cy,uint uFlags);
+    const int SW_SHOWNOACTIVATE=4;
+    const uint SWP_NOACTIVATE=0x0010,SWP_SHOWWINDOW=0x0040;
+    static readonly IntPtr HWND_BOTTOM=new IntPtr(1);
+    bool graphicsFrameActive,savedKeepInvisible,savedVisible;
+    public bool AllowFrame => Env("SWJOB_ALLOW_FRAME")=="1"||graphicsFrameActive;
+    public static uint InputTime(){
+        var input=new InputInfo{Size=(uint)Marshal.SizeOf(typeof(InputInfo))};
+        Check(GetLastInputInfo(ref input),"input_state","无法确认输入状态");
+        return input.At;
+    }
+    public static bool IsSwForeground(int pid){
+        IntPtr fg=GetForegroundWindow();
+        if(fg==IntPtr.Zero)return false;
+        GetWindowThreadProcessId(fg,out uint fgPid);
+        return fgPid==(uint)pid;
+    }
+    public void ReclaimControl(uint inputBefore,string stage){
+        Check(Sw.GetProcessID()==C.Pid,"wrong_instance","自动化进程身份已改变");
+        if(!Sw.UserControl)return;
+        bool noInput=InputTime()==inputBefore;
+        bool notFocused=!IsSwForeground(C.Pid);
+        bool hidden=!Sw.Visible;
+        if(hidden||noInput||(AllowFrame&&notFocused)){
+            Sw.UserControl=false;
+            C.Report("control.reclaimed",new{stage,visible=Sw.Visible,no_input=noInput,not_focused=notFocused});
+        }
+    }
+    public void PositionBackgroundFrame(){
+        var frame=Sw.Frame() as IFrame;
+        if(frame==null)return;
+        IntPtr hwnd=new IntPtr(frame.GetHWndx64());
+        if(hwnd==IntPtr.Zero)return;
+        ShowWindow(hwnd,SW_SHOWNOACTIVATE);
+        SetWindowPos(hwnd,HWND_BOTTOM,40,40,1280,800,SWP_NOACTIVATE|SWP_SHOWWINDOW);
+        System.Windows.Forms.Application.DoEvents();
+    }
+    public bool EnterGraphicsFrame(string reason){
+        if(graphicsFrameActive){PositionBackgroundFrame();return false;}
+        var frame=Sw.Frame() as IFrame;
+        savedKeepInvisible=frame!=null&&frame.KeepInvisible;
+        savedVisible=Sw.Visible;
+        graphicsFrameActive=true;
+        if(frame!=null&&frame.KeepInvisible)frame.KeepInvisible=false;
+        uint input=InputTime();
+        if(!Sw.Visible)Sw.Visible=true;
+        ReclaimControl(input,"graphics_frame.enter");
+        PositionBackgroundFrame();
+        C.Report("graphics_frame.enter",new{reason,visible=Sw.Visible,keep_invisible=frame!=null&&frame.KeepInvisible});
+        return true;
+    }
+    public void ExitGraphicsFrame(){
+        if(!graphicsFrameActive)return;
+        try{
+            if(Sw.GetProcessID()==C.Pid){
+                if(Sw.UserControl&&!IsSwForeground(C.Pid))Sw.UserControl=false;
+                if(Env("SWJOB_ALLOW_FRAME")!="1"){
+                    if(!savedVisible&&Sw.Visible)Sw.Visible=false;
+                    var frame=Sw.Frame() as IFrame;
+                    if(frame!=null)frame.KeepInvisible=savedKeepInvisible;
+                }
+            }
+        }catch{}finally{graphicsFrameActive=false;}
     }
     public void CheckDocs(){
         Guard();
@@ -118,6 +192,7 @@ public sealed partial class Batch {
         Guard();
         Check(Sw.GetDocumentCount()==0,"not_empty","新实例已有文档");
         C.Report("batch.start",new{engine=C.Engine,execute_pid=Process.GetCurrentProcess().Id,thread=Thread.CurrentThread.GetApartmentState().ToString()});
+        try{
         for(int i=C.First;i<C.End;i++){
             C.Index=i; C.CancelPoint();Guard();
             D s=C.Steps[i];string op=s.S("op");
@@ -164,6 +239,7 @@ public sealed partial class Batch {
             C.Save("steps",C.Results);
             C.Report(op+".done",new{work_ms=work,total_ms=t.ElapsedMilliseconds});
         }
+        }finally{ExitGraphicsFrame();}
         if(Sw.GetDocumentCount()>0){DrainObjects();Close();}
     }
     object Dependencies(D s){
@@ -199,7 +275,9 @@ public sealed partial class Batch {
         string cfg=step.S("config","");
         int err=0,warn=0, type=path.EndsWith(".SLDASM",StringComparison.OrdinalIgnoreCase)?2:1;
         C.Report("open",new{path,cfg,write});
+        uint input=InputTime();
         IModelDoc2 doc=(IModelDoc2)Sw.OpenDoc6(path,type,(write?1:3)|(type==2?64:0),cfg,ref err,ref warn);
+        ReclaimControl(input,"open");
         C.Report("open.return",new{err,warn,visible=Sw.Visible,control=Sw.UserControl});
         Check(doc!=null&&err==0&&(warn&~(write?32:34))==0,"open_failed",path+" error="+err+" warn="+warn);
         Check(Same(doc.GetPathName(),path),"wrong_document",doc.GetPathName());

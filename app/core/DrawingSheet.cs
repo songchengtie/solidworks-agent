@@ -42,6 +42,10 @@ public sealed partial class Plan {
             Check(new[]{"model","projected","section"}.Contains(kind),"bad_view_kind",kind);
             v.N("x_mm");v.N("y_mm");
             if(v.ContainsKey("scale")){var sv=v.Vec("scale",2);Check(sv[0]>0&&sv[1]>0,"bad_scale",v.S("name"));}
+            if(v.ContainsKey("display_mode")){
+                string dm=v.S("display_mode").ToLowerInvariant();
+                Check(new[]{"hlr","hlv","wireframe","shaded","shaded_edges"}.Contains(dm),"bad_display_mode",dm);
+            }
             if(kind=="model")v.S("view","front");
             else if(kind=="projected"){Check(viewNames.Contains(v.S("parent")),"unknown_parent_view",v.S("parent"));}
             else{
@@ -119,7 +123,9 @@ public sealed partial class Batch {
             string curPath=drwDoc.GetPathName()??"",actPath=active?.GetPathName()??"";
             if(active==null||active.GetTitle()!=drwDoc.GetTitle()||(curPath!=""&&actPath!=""&&!Same(actPath,curPath))){
                 int actErr=0;
+                uint actInput=InputTime();
                 Sw.ActivateDoc3(drwDoc.GetTitle(),true,0,ref actErr);
+                ReclaimControl(actInput,"drawing_sheet.activate");
             }
             bool ok;
             var protectedPaths=new List<string>();
@@ -161,6 +167,40 @@ public sealed partial class Batch {
             if(File.Exists(tmp))try{File.Delete(tmp);}catch{}
         }
     }
+    static int MapDrawingDisplayMode(string key){
+        switch((key??"hlr").ToLowerInvariant()){
+            case "wireframe":return 0;
+            case "hlv":return 1;
+            case "shaded":return 3;
+            case "shaded_edges":return 7;
+            default:return 2; // swHIDDEN (HLR)
+        }
+    }
+    static void CountViewEdges(IView vw,out int edgeCount,out int polyEdges,out int visEdges){
+        polyEdges=0;visEdges=0;
+        try{
+            object polyData=null;
+            var edgesObj=vw.GetPolylines7(1,out polyData);
+            polyEdges=Values(edgesObj).Length;
+            if(polyEdges==0){
+                int pts=Values(polyData).Length;
+                if(pts>=6)polyEdges=pts/6;
+            }
+        }catch{}
+        try{
+            var comps=Values(vw.GetVisibleComponents());
+            if(comps.Length>0){
+                foreach(IComponent2 c in comps){
+                    try{visEdges+=Math.Max(0,vw.GetVisibleEntityCount2((Component2)c,1));}catch{}
+                    try{visEdges+=Math.Max(0,vw.GetVisibleEntityCount2((Component2)c,4));}catch{}
+                }
+            }else{
+                try{visEdges+=Math.Max(0,vw.GetVisibleEntityCount2(null,1));}catch{}
+                try{visEdges+=Math.Max(0,vw.GetVisibleEntityCount2(null,4));}catch{}
+            }
+        }catch{}
+        edgeCount=Math.Max(polyEdges,visEdges);
+    }
     D GenerateDrawingForDoc(IModelDoc2 srcDoc,string srcFile,D spec,string exportDir,string copyDir){
         string tpl=spec.S("template");
         bool firstAngle=spec.B("first_angle",true);
@@ -175,13 +215,17 @@ public sealed partial class Batch {
 
         bool oldVal=Sw.GetUserPreferenceToggle(10);
         IModelDoc2 drwDoc=null;
+        bool enteredFrame=false;
         try{
             if(oldVal)Sw.SetUserPreferenceToggle(10,false);
+            uint newInput=InputTime();
             drwDoc=Sw.NewDocument(tpl,0,0,0) as IModelDoc2;
+            ReclaimControl(newInput,"drawing_sheet.new");
             Check(drwDoc!=null&&drwDoc is IDrawingDoc,"new_drawing","无法从模板新建工程图 "+tpl);
-            // Reclaim UserControl if NewDocument toggled it in hidden mode
-            if(Sw.UserControl&&!Sw.Visible)Sw.UserControl=false;
             var drw=(IDrawingDoc)drwDoc;
+            // Some GB templates (notably SW2024 gb_a1.drwdot) are saved in Edit Sheet Format mode
+            // (GetEditSheet()==false), which hides all drawing views and balloons in PDF/DWG exports.
+            if(!drw.GetEditSheet())drw.EditSheet();
             var sheet=drw.GetCurrentSheet() as ISheet;
             Check(sheet!=null,"no_sheet","工程图无活动图纸");
             double sheetW=0,sheetH=0;
@@ -194,12 +238,12 @@ public sealed partial class Batch {
             }else{
                 sc=spec.Vec("sheet_scale",2);
             }
-            sheet.SetScale(sc[0],sc[1],true,true);
             var sp=Numbers(sheet.GetProperties2());
             if(sp.Length>=7){
-                // sp[4] = type of projection (0=third angle, 1=first angle)
-                drw.SetupSheet5(sheet.GetName(),(int)sp[0],(int)sp[1],sc[0],sc[1],firstAngle,sheet.GetTemplateName(),sheetW,sheetH,"默认",false);
+                sheet.SetProperties2((int)sp[0],(int)sp[1],sc[0],sc[1],firstAngle,sp[5],sp[6],true);
             }
+            sheet.SetScale(sc[0],sc[1],true,true);
+            drwDoc.EditRebuild3();
             ApplyDrawingFont(drwDoc,drw,font);
 
             var viewSpecs=spec.Items("views",true);
@@ -215,7 +259,7 @@ public sealed partial class Batch {
             }
 
             var createdViews=new Dictionary<string,IView>(CI);
-            var viewReports=new List<D>();
+            var viewOrder=new List<Tuple<string,string,IView,int,D>>();
             foreach(var vs in viewSpecs){
                 C.CancelPoint();
                 string vname=vs.S("name"),vkind=vs.S("kind","model");
@@ -252,20 +296,39 @@ public sealed partial class Batch {
                     vw=drw.CreateSectionViewAt5(vx,vy,0,vs.S("label","A"),0,excl.Count>0?excl.ToArray():null,0) as IView;
                     Check(vw!=null,"create_section_view_failed",vname);
                 }
-                if(vs.ContainsKey("scale")){
-                    var sv=vs.Vec("scale",2);
-                    vw.ScaleRatio=new[]{sv[0],sv[1]};
-                }else if(vkind=="model"&&CI.Equals(vs.S("view",""),"iso")){
-                    vw.ScaleRatio=new[]{sc[0]*0.75,sc[1]};
-                }
+                int dmode=MapDrawingDisplayMode(vs.S("display_mode","hlr"));
+                try{vw.SetDisplayMode4(false,dmode,false,true,true);}catch{}
                 createdViews[vname]=vw;
-                var outline=Numbers(vw.GetOutline());
-                viewReports.Add(new D{{"name",vname},{"sw_name",vw.Name},{"kind",vkind},
-                    {"scale",Numbers(vw.ScaleRatio)},
-                    {"outline_mm",outline.Length>=4?Times(outline.Take(4).ToArray(),1000):Array.Empty<double>()}});
+                viewOrder.Add(Tuple.Create(vname,vkind,vw,dmode,vs));
             }
 
+            // Re-apply sheet scale AFTER view creation: CreateDrawViewFromModelView3 triggers SW
+            // auto-scaling on the first view, which otherwise overwrites sheet_scale and title block "$PRP:SW-Sheet Scale".
+            var spMid=Numbers(sheet.GetProperties2());
+            if(spMid.Length>=7){
+                sheet.SetProperties2((int)spMid[0],(int)spMid[1],sc[0],sc[1],firstAngle,spMid[5],spMid[6],true);
+            }
+            sheet.SetScale(sc[0],sc[1],true,true);
+            foreach(var vo in viewOrder){
+                var vw=vo.Item3;var vs=vo.Item5;string vkind=vo.Item2;
+                if(vs.ContainsKey("scale")){
+                    var sv=vs.Vec("scale",2);
+                    try{vw.UseSheetScale=0;}catch{}
+                    vw.ScaleRatio=new[]{sv[0],sv[1]};
+                }else if(vkind=="model"&&CI.Equals(vs.S("view",""),"iso")){
+                    try{vw.UseSheetScale=0;}catch{}
+                    vw.ScaleRatio=new[]{sc[0]*0.75,sc[1]};
+                }else{
+                    try{vw.UseSheetScale=1;}catch{}
+                    var vr=Numbers(vw.ScaleRatio);
+                    if(vr.Length<2||Math.Abs(vr[0]/Math.Max(1e-9,vr[1])-sc[0]/sc[1])>1e-4){
+                        vw.ScaleRatio=new[]{sc[0],sc[1]};
+                    }
+                }
+            }
             drwDoc.ForceRebuild3(false);
+            var spAfter=Numbers(sheet.GetProperties2());
+            double[] sheetScaleActual=spAfter.Length>=4?new[]{spAfter[2],spAfter[3]}:sc;
             int insertedDims=0;
             if(autoDims){
                 try{
@@ -317,8 +380,65 @@ public sealed partial class Batch {
                 }
             }
 
+            if(!drw.GetEditSheet())drw.EditSheet();
             drwDoc.ForceRebuild3(false);
+            drwDoc.ViewZoomtofit2();
             drwDoc.GraphicsRedraw2();
+
+            // Verify every view has projected HLR/visible edges; if any view has 0 edges in hidden mode,
+            // fall back to a non-activating background graphics frame and force high-quality HLR update.
+            bool anyEmpty=false;
+            foreach(var vo in viewOrder){
+                CountViewEdges(vo.Item3,out int ec,out _,out _);
+                if(ec<=0){anyEmpty=true;break;}
+            }
+            if(anyEmpty){
+                C.Report("drawing_sheet.retry_graphics_frame",new{file=srcFile});
+                enteredFrame=EnterGraphicsFrame("drawing_sheet_empty_view");
+                int actErr=0;
+                uint actInput=InputTime();
+                drwDoc.Visible=true;
+                Sw.ActivateDoc3(drwDoc.GetTitle(),true,0,ref actErr);
+                ReclaimControl(actInput,"drawing_sheet.retry_activate");
+                var mv=drwDoc.ActiveView as IModelView;
+                if(mv!=null){try{mv.FrameState=1;mv.EnableGraphicsUpdate=true;}catch{}}
+                foreach(var vo in viewOrder){
+                    var vw=vo.Item3;
+                    try{if(!vw.IsModelLoaded())vw.LoadModel();}catch{}
+                    try{vw.SetDisplayMode4(false,vo.Item4,false,true,true);}catch{}
+                    try{vw.UpdateViewDisplayGeometry();}catch{}
+                }
+                drw.ForceRebuild();
+                drwDoc.ForceRebuild3(false);
+                drwDoc.ViewZoomtofit2();
+                drwDoc.GraphicsRedraw2();
+                System.Windows.Forms.Application.DoEvents();
+                System.Threading.Thread.Sleep(200);
+                drwDoc.GraphicsRedraw2();
+                System.Windows.Forms.Application.DoEvents();
+            }
+
+            var viewReports=new List<D>();
+            foreach(var vo in viewOrder){
+                string vname=vo.Item1,vkind=vo.Item2;var vw=vo.Item3;
+                CountViewEdges(vw,out int edgeCount,out int polyEdges,out int visEdges);
+                var outline=Numbers(vw.GetOutline());
+                bool faceted=false;int actualMode=-1;int useSheet=-1;bool vVis=true;int vSup=-1;
+                try{faceted=vw.GetFacettedHlrDisplay();}catch{}
+                try{actualMode=vw.GetDisplayMode2();}catch{}
+                try{useSheet=vw.UseSheetScale;}catch{}
+                try{vVis=vw.GetVisible();}catch{}
+                try{vSup=vw.SuppressState;}catch{}
+                viewReports.Add(new D{{"name",vname},{"sw_name",vw.Name},{"kind",vkind},
+                    {"scale",Numbers(vw.ScaleRatio)},{"use_sheet_scale",useSheet},
+                    {"display_mode",actualMode},{"faceted",faceted},{"visible",vVis},{"suppress",vSup},
+                    {"edge_count",edgeCount},{"polyline_edges",polyEdges},{"visible_edges",visEdges},
+                    {"outline_mm",outline.Length>=4?Times(outline.Take(4).ToArray(),1000):Array.Empty<double>()}});
+                Check(edgeCount>0,"empty_drawing_view",vname+" 工程图视图投影边线数为 0");
+            }
+            spAfter=Numbers(sheet.GetProperties2());
+            if(spAfter.Length>=4)sheetScaleActual=new[]{spAfter[2],spAfter[3]};
+
             var exported=new List<D>();
             foreach(var fmt in formats){
                 string low=fmt.ToLowerInvariant();
@@ -328,7 +448,7 @@ public sealed partial class Batch {
             }
             return new D{
                 {"file",srcFile},{"config",cfg},{"sheet_mm",new[]{Math.Round(sheetWmm,1),Math.Round(sheetHmm,1)}},
-                {"scale",sc},{"first_angle",firstAngle},{"font",font},
+                {"scale",sc},{"sheet_scale_actual",sheetScaleActual},{"first_angle",firstAngle},{"font",font},
                 {"views",viewReports},{"auto_dimensions",insertedDims},{"bom",bomReport},{"notes",noteCount},
                 {"files",exported}
             };
@@ -336,6 +456,7 @@ public sealed partial class Batch {
             if(drwDoc!=null){
                 try{string t=drwDoc.GetTitle();drwDoc=null;Sw.CloseDoc(t);}catch{}
             }
+            if(enteredFrame)ExitGraphicsFrame();
             if(Sw.GetUserPreferenceToggle(10)!=oldVal)try{Sw.SetUserPreferenceToggle(10,oldVal);}catch{}
         }
     }

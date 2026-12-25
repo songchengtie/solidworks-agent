@@ -175,12 +175,16 @@ public sealed partial class Batch {
             if(!openedPaths.Add(path+"|"+x.S("config")))continue;
             int err=0,warn=0;
             C.Report("assembly_create.open_part",new{file=x.S("file"),path});
+            uint pInput=InputTime();
             var part=Sw.OpenDoc6(path,1,3,x.S("config"),ref err,ref warn) as IModelDoc2;
+            ReclaimControl(pInput,"assembly_create.open_part");
             Check(part!=null&&err==0&&(warn&~(34|128))==0,"open_failed",path+" error="+err+" warn="+warn);
             Check(Same(part.GetPathName(),path),"wrong_document",path);opened.Add(part);
         }
         C.CancelPoint();Guard();
+        uint newInput=InputTime();
         var doc=Sw.NewDocument(template,0,0,0) as IModelDoc2;
+        ReclaimControl(newInput,"assembly_create.new");
         Check(doc!=null&&doc is IAssemblyDoc,"new_assembly",template);
         string target=C.FileOf(file);Check(!File.Exists(target),"output_conflict",target);
         int saveErr=doc.SaveAs3(target,0,1);Check(saveErr==0&&Same(doc.GetPathName(),target),"initial_save",target);

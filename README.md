@@ -1,6 +1,6 @@
 # SolidWorks Agent — In-Process SolidWorks 2024 CLI & MCP Server for AI Coding Agents
 
-> **Beta `v1.1.0-beta.1`** · [中文文档 (README.zh-CN.md)](README.zh-CN.md) · [Phase 1–3 Benchmarks (ZH)](docs/benchmarks-v1.1.0-beta.1.zh-CN.md) · [15th National CAD Exam Blind Report (ZH)](docs/exam15-blind-benchmark.zh-CN.md) · [Changelog](CHANGELOG.md) · [Noncommercial License](LICENSE)
+> **Release `v1.2.0`** · [中文文档 (README.zh-CN.md)](README.zh-CN.md) · [Phase 1–3 Benchmarks (ZH)](docs/benchmarks-v1.1.0-beta.1.zh-CN.md) · [15th National CAD Exam Blind Report (ZH)](docs/exam15-blind-benchmark.zh-CN.md) · [Changelog](CHANGELOG.md) · [Noncommercial License](LICENSE)
 
 **SolidWorks Agent** (CLI binary `swjob`) is an **in-process C# automation runtime, CLI, and Model Context Protocol (MCP) server for SOLIDWORKS 2024** on Windows x64. Designed for AI coding agents (**Claude Code, OpenAI Codex, Antigravity, Gemini CLI, Cursor, Hermes**) and mechanical engineering teams, it turns declarative JSON plans into verified native SolidWorks parts, multi-hundred-part assemblies, interference audits, GB engineering drawings, and CNC/laser/3D-print fabrication packs — with **isolated workspace copies**, **mandatory cold-reopen verification**, and **100% fully defined sketch enforcement (`status=3, fixed=0`)**.
 
@@ -24,7 +24,8 @@ Unlike single-cube SolidWorks demos, **SolidWorks Agent** was built and stress-t
 | **18th National Exam** (*Coupling Assembly A/B*) | Controlled A/B vs. legacy COM scripting (same LLM) | **19m 43s** | **0 COM crashes** (vs. 6 legacy failures), **13/13 `status=3`** | **0 interference**, full assembly perception + mesh + offline render receipts |
 
 - **Real Mechanical Transmission Verification**: Assembled a real imported STEP **136T steering gear** (0 sketches) + **17T pinion** (`M0.6`, `45.9 mm` center distance) and drove the 17T pinion `-40.000000°` via `turn method="angle"` → 136T rotated exactly **`+5.000000°`** (exact `17/136 = 0.125` ratio, `0.000000 mm` drift).
-- **Automated Quality Gate**: **198 / 198** offline regression tests passing, C# compiled with `/warn:4 /warnaserror+`, `ruff` 0 errors.
+- **Automated Quality Gate**: **202 / 202** offline regression tests passing, C# compiled with `/warn:4 /warnaserror+`, `ruff` 0 errors.
+- **2D A1 Engineering Drawing & 3D PNG Verification (`v1.2.0`)**: Re-exported the 33-instance 15th-exam `JJ.SLDASM` A1 `1:1` drawing (`ZPTZ.SLDDRW`/`.dwg`/`.pdf`) and 3D shaded+edges PNGs (`734×666`) on SW 2024 SP5.0 with zero focus stealing: all 4 views verified with high-quality HLR edges (`193/123/133/263`), 17 auto-balloons, 30-row BOM, title block `1:1`, and zero residual processes.
 
 ---
 
@@ -38,7 +39,7 @@ Unlike single-cube SolidWorks demos, **SolidWorks Agent** was built and stress-t
 
 ## How SolidWorks Agent Compares
 
-| Capability | SolidWorks Agent (`v1.1.0-beta.1`) | Out-of-Process COM Scripts | Thin SolidWorks MCP Wrappers |
+| Capability | SolidWorks Agent (`v1.2.0`) | Out-of-Process COM Scripts | Thin SolidWorks MCP Wrappers |
 |---|---|---|---|
 | **Runtime Architecture** | **In-process C# `.NET Framework` STA worker** inside dedicated `sldworks.exe` | Cross-process COM marshaling from external interpreter | Usually forwards calls to active GUI session |
 | **Isolation & Safety** | Isolated `work/` copy + FIFO queue lock + never attaches to user's open SW | Frequently attaches to open SW via `DispatchEx` | Often mutates active document directly |
@@ -80,8 +81,8 @@ Unlike single-cube SolidWorks demos, **SolidWorks Agent** was built and stress-t
 - **Python 3.12+** (standard library + optional `app/requirements.txt`)
 - Windows built-in `.NET Framework 4.x` (`csc.exe`, used by `app/build.ps1`)
 
-### 1. Clone & Build (or Download Prebuilt Beta Release)
-Download `swjob-v1.1.0-beta.1-win-x64.zip` from [GitHub Releases](../../releases), or compile from source in ~3 seconds:
+### 1. Clone & Build (or Download Prebuilt Release)
+Download `solidworks-agent-v1.2.0-win-x64.zip` from [GitHub Releases](../../releases), or compile from source in ~3 seconds:
 
 ```powershell
 git clone https://github.com/songchengtie/solidworks-agent.git
@@ -90,7 +91,7 @@ cd solidworks-agent
 .\swjob.cmd doctor --json
 ```
 
-### 2. Run 198 Offline Regression Checks (No SolidWorks Launch)
+### 2. Run 202 Offline Regression Checks (No SolidWorks Launch)
 ```powershell
 python app\tests\offline.py
 python app\tests\offline_native.py
@@ -134,14 +135,12 @@ python -m unittest discover -s app\tests -p "test_*.py"
 
 ---
 
-## Known Beta Limitations (`v1.1.0-beta.1` → Tracked for `v1.2`)
+## Known Scope Notes (`v1.2.0`)
 
-Discovered during the 15th National CAD Competition full blind exam and actively tracked for `v1.2`:
+All 5 defects discovered in the `v1.1.0-beta.1` 15th National CAD Exam blind test are **resolved in `v1.2.0`** (A1 `EditSheet` HLR drawing views + `edge_count` gate, non-activating background graphics frame for 3D PNGs, `SWJOB_ALLOW_FRAME=1` takeover guard, post-view `sheet_scale` override, `Contours()` `placedIds` & concentric/major-arc 5-DOF constraints, `1e-6 m` `Drive()` tolerance, and offline `overlapping_circles` pre-check). Remaining scope boundaries:
 
-1. **Blank 2D views & 3D PNGs under fully hidden mode (`KeepInvisible=true`)** (`P0`): Drawing frames, title blocks, 30-row BOM tables, and notes render cleanly, but HLR model edges inside views are omitted (and PNGs render blank) in hidden mode; `SWJOB_ALLOW_FRAME=1` currently triggers a false `taken_over` guard when SolidWorks sets `UserControl=true`.
-2. **`revolve` + `contours` shared endpoints** (`P1`): Contour vertices are not yet appended to `placedIds` (workaround: extend `centerline` by `2 mm`).
-3. **`drawing_sheet` `sheet_scale` override** (`P1`): Child views inherit `.drwdot` template default scale (`1:2`) unless view-level `scale` is explicitly set.
-4. **Large-angle (>300°) arc constraints & tight `1e-8 m` tolerance** (`P2`): Large C-arcs in `Contours()` may over-constrain; `Drive()` enforces `1e-8 m` tolerance; thin `loft`/`pipe_sweep` expands outward (`ThinType=0`).
+1. **High-quality B-rep HLR on assemblies with 3D helical springs**: Exact analytical HLR (`faceted=False`) on complex assemblies containing swept coil springs is accurate but CPU-intensive; a per-view `draft_quality` option is planned for fast preview sheets.
+2. **Thin-wall direction & FEA/Sheet-metal**: `loft`/`pipe_sweep` thin walls currently expand outward (`ThinType=0`); complex sheet-metal bending unfold and Simulation FEA are out of scope for the current binary.
 
 ---
 

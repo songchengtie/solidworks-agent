@@ -401,6 +401,47 @@ def main() -> None:
                  ]),
         ]))
 
+        # v1.2 contracts: overlapping_circles rejection, concentric circles allowed,
+        # drawing_sheet explicit sheet_scale & display_mode validation
+        reject("v12_overlapping_circles", dict(base, id="v12-overlap", steps=[
+            dict(op="build_part", file="BadOverlap.SLDPRT", config="默认",
+                 origin="v12_offline", template=str(tpl), template_sha256=tpl_sha,
+                 database="solidworks materials", material="6061 合金",
+                 expect=dict(sketches=1),
+                 features=[
+                     dict(title="葫芦孔重叠双圆", kind="boss", axis="z", lo=0, hi=10,
+                          circles=[[0, 0, 12], [8, 0, 12]]),
+                 ]),
+        ]), "overlapping_circles")
+
+        run("v12_concentric_circles_ok", dict(base, id="v12-concentric", steps=[
+            dict(op="build_part", file="RingOk.SLDPRT", config="默认",
+                 origin="v12_offline", template=str(tpl), template_sha256=tpl_sha,
+                 database="solidworks materials", material="6061 合金",
+                 expect=dict(sketches=1),
+                 features=[
+                     dict(title="同心圆环", kind="boss", axis="z", lo=0, hi=2,
+                          circles=[[0, 0, 13.4], [0, 0, 10.2]]),
+                 ]),
+        ]))
+
+        run("v12_drawing_sheet_scale_and_display_mode", dict(base, id="v12-sheet-scale", steps=[dict(
+            op="drawing_sheet", file="A.SLDASM", config="Default",
+            template=str(drw_tpl), template_sha256=drw_sha,
+            sheet_scale=[1, 1], first_angle=True, font="仿宋",
+            views=[
+                dict(name="主视", kind="model", view="front", x_mm=230, y_mm=395, display_mode="hlr"),
+                dict(name="俯视", kind="projected", parent="主视", x_mm=230, y_mm=195, display_mode="hlv"),
+                dict(name="轴测", kind="model", view="iso", x_mm=510, y_mm=195, scale=[0.75, 1], display_mode="shaded_edges"),
+            ],
+            formats=["slddrw", "pdf", "dwg"])]))
+
+        reject("v12_bad_display_mode", dict(base, id="v12-bad-dm", steps=[dict(
+            op="drawing_sheet", file="A.SLDASM", config="Default",
+            template=str(drw_tpl), sheet_scale=[1, 1],
+            views=[dict(name="主视", kind="model", view="front", x_mm=200, y_mm=200, display_mode="invalid_mode")])]),
+            "bad_display_mode")
+
     print(json.dumps({"passed": len(checks), "checks": checks}, ensure_ascii=False))
 
 
