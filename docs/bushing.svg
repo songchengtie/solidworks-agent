@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 236" width="920" height="236" role="img" aria-labelledby="title desc">
+  <title id="title">齿轮油泵轴套改型 · 新增干涉体积</title>
+  <desc id="desc">外径从 20 增至 20.4 毫米。支座 1 与轴套 1、2，支座 2 与轴套 3、4 各新增两对干涉。每对体积为 258.36 或 263.12 立方毫米。左侧为示意图。</desc>
+  <defs>
+    <pattern id="grid" patternUnits="userSpaceOnUse" width="20" height="20"><path d="M20 0H0V20" fill="none" stroke="#c2d9e7" stroke-width="1"/></pattern>
+    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#90bacf"/><stop offset=".22" stop-color="#f9fdff"/>
+      <stop offset=".52" stop-color="#bfdae9"/><stop offset=".86" stop-color="#6998b3"/><stop offset="1" stop-color="#9cbfd4"/>
+    </linearGradient>
+    <linearGradient id="inside" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#123c59"/><stop offset=".55" stop-color="#487997"/><stop offset="1" stop-color="#c4e0ec"/>
+    </linearGradient>
+    <g id="hit">
+      <rect width="109" height="47" rx="6" fill="#ffe1cc"/>
+      <path d="M0 6Q0 0 6 0H7V47H6Q0 47 0 41Z" fill="#dd622c"/>
+    </g>
+    <g id="empty">
+      <rect width="109" height="47" rx="6" fill="#e8eff4"/>
+      <path d="M47 23.5H62" stroke="#9bb2c2" stroke-width="2"/>
+    </g>
+  </defs>
+  <rect width="920" height="236" fill="#f5f9fc" rx="12"/>
+  <rect width="280" height="236" fill="#eaf3fa" rx="12"/>
+  <rect width="280" height="236" fill="url(#grid)" rx="12"/>
+  <g transform="translate(140 102) rotate(-19)" stroke="#204961" stroke-width="1.7">
+    <path d="M-60-65H60A36 65 0 0 1 60 65H-60Z" fill="url(#metal)"/>
+    <ellipse cx="-60" rx="36" ry="65" fill="#f6fcff"/>
+    <ellipse cx="-60" rx="31.8" ry="57.35" fill="url(#inside)"/>
+    <path d="M-60-65A36 65 0 0 1-60 65" stroke="#e86c33" stroke-width="3" fill="none"/>
+    <path d="M-121 0H123" stroke="#306386" stroke-dasharray="17 4 3 4" stroke-width="1"/>
+  </g>
+  <g font-family="Segoe UI,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,sans-serif" fill="#173b53">
+    <text x="140" y="217" text-anchor="middle" font-size="19" font-weight="600">Ø20 → Ø20.4 mm</text>
+    <text x="310" y="43" font-size="22" font-weight="700">新增干涉体积 <tspan font-size="17" font-weight="400">/ mm³</tspan></text>
+    <text x="889" y="42" text-anchor="end" font-size="17" fill="#49677c">配合错误 0　新增干涉 <tspan fill="#b34013" font-weight="700">4</tspan> 对</text>
+    <g text-anchor="middle" font-size="17">
+      <text x="480" y="83">轴套 1</text><text x="598" y="83">轴套 2</text>
+      <text x="716" y="83">轴套 3</text><text x="834" y="83">轴套 4</text>
+    </g>
+    <text x="310" y="128" font-size="18">齿轮支座 1</text>
+    <text x="310" y="184" font-size="18">齿轮支座 2</text>
+    <use href="#hit" x="426" y="97"/><use href="#hit" x="544" y="97"/>
+    <use href="#empty" x="662" y="97"/><use href="#empty" x="780" y="97"/>
+    <use href="#empty" x="426" y="153"/><use href="#empty" x="544" y="153"/>
+    <use href="#hit" x="662" y="153"/><use href="#hit" x="780" y="153"/>
+    <g fill="#963312" font-family="Consolas,monospace" font-size="19" font-weight="700" text-anchor="middle">
+      <text x="483" y="127">258.36</text><text x="601" y="127">263.12</text>
+      <text x="719" y="183">258.36</text><text x="837" y="183">263.12</text>
+    </g>
+  </g>
+</svg>

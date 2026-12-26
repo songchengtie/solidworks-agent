@@ -1,6 +1,26 @@
-# Changelog
+# 更新日志
 
-All notable changes to **SolidWorks Agent** (`swjob`) are documented here.
+[中文首页](README.md) · [使用指南](README.zh-CN.md) · [所有发行版](https://github.com/songchengtie/solidworks-agent/releases)
+
+## 文档更新 · 2026-12-26
+
+中文设为仓库首页，补充轴套干涉实例、装配采集、MCP 配置、问题反馈和贡献指南。修正旧版示例遗漏的源目录和配置名，按 v1.2.0 实际返回结果列出 21 个只读装配工具。程序和发行包保持 v1.2.0。
+
+## [v1.2.0](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.2.0) · 2026-12-26
+
+- 修复 GB A1 工程图里有图框却没有投影视图的问题。后台导出 PNG 时恢复图形显示，减少误报人工接管的情况。
+- 创建视图后重新应用图纸比例，标题栏和使用整张图比例的视图保持一致。
+- 修复旋转轮廓端点被重复标注的问题，调整大圆弧和同心圆弧的约束。
+- 调整尺寸回读容差，在执行建模前检查相交或重复的圆。
+- 在 SOLIDWORKS 2024 SP5.0 上复测 4 个零件和一套 33 实例装配。A1 图纸的 4 个视图均检出投影边线，导出 3 张 PNG。离线检查通过 202 项。
+
+## [v1.1.0-beta.1](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.1.0-beta.1) · 2026-12-25
+
+首个公开测试版。统一命令行入口，支持零件与装配建模、大装配增量采集、国标工程图和加工包。查看[装配实测](docs/benchmarks-v1.1.0-beta.1.zh-CN.md)和[国赛真题盲测](docs/exam15-blind-benchmark.zh-CN.md)。
+
+---
+
+## Technical notes in English
 
 ## [v1.2.0] - 2026-12-26
 
