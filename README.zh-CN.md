@@ -48,6 +48,58 @@ if ($check.lock_state -eq 'absent') {
 
 ## 查装配关系
 
+### 混用多个版本时先选可读快照
+
+```powershell
+.\swmodel.cmd asm list --compatible-only --text 减速器
+.\swmodel.cmd asm summary JOB
+.\swmodel.cmd asm issues JOB --kind context
+.\swmodel.cmd asm issues JOB --kind axial_gap
+.\swmodel.cmd asm verify JOB
+```
+
+不加筛选时会保留旧版记录，`unavailable` 和 `reason` 解释当前为什么用不了。MCP 的 `assembly_list` 也支持 `compatible_only=true`，先筛选再分页。列表的 `collector_core` 是便于辨认的短摘要。兼容性实际核对核心、CLI、适配器和宏四份完整摘要以及退出证据。打开时仍校验记录，用 `verify` 另查当前源文件。
+
+### 预检后查缺件和同名文件
+
+~~~powershell
+.\swmodel.cmd asm preflight check01 $src A/Top.SLDASM B/Top.SLDASM --execute
+.\swmodel.cmd asm preflight-report check01 --kind missing
+.\swmodel.cmd asm preflight-report check01 A/Top.SLDASM --kind indirect
+~~~
+
+用原预检任务号查，不启动 SolidWorks。MCP 入口为 `assembly_preflight_report`。报告重新核对源目录、工位副本与证据摘要。`missing` 只在这批输入中寻找同名候选，其他类别限定在相应总装所在目录树内。`ambiguous` 是预检无法唯一解析的引用。`indirect` 标出跨目录候选，`duplicates` 标出预检选中引用方同目录文件但还有重名件的情况。`conflicts` 表示同名内容不同，`distinct_content` 统计摘要种类。每行最多列 12 个候选路径，超出时提示 `paths_truncated`。汇总按引用行统计，不随类别筛选和分页缩小。
+
+若打开失败，优先看 `indirect` 中 `beside_owner=false` 的条目。`owner_relative` 是与引用文档并排的位置。核实来源和配置后，可在单独的工作副本中试验。结果不会自动复制文件、替换引用或让缺件通过预检。即便同名内容相同，也需要核对实际加载路径和配置。
+
+用 `--stored-configs` 预检后，可在报告中筛选 `--kind missing_configuration`。每个文件的 `missing_configurations` 列出缺少的配置名。普通预检的此项计数为 null，未读配置时查询会报错。`configuration_coverage` 分开统计要求读取、实际打开和需复核的总装数量。名称不符或内嵌件等也可能需要复核，不能只看缺配置数。
+
+### 改件前查外部引用
+
+~~~powershell
+.\swmodel.cmd asm refs JOB A.SLDPRT --direction incoming
+.\swmodel.cmd asm refs JOB A.SLDPRT --direction outgoing
+.\swmodel.cmd asm refs JOB --instance ID --state review
+.\swmodel.cmd asm issues JOB --kind reference
+~~~
+
+在 MCP 用 assembly_refs。incoming 查哪些记录引用 A，outgoing 查 A 自己记录的引用。两者均按文件查，实例 ID 只定位文件。record_file、record_config 和 reference_index 标明原始记录，序号从 1 起。assembly_record 表示这行来自装配文档。草图、特征和装配关联可能指向同一条边，不要用行数推算独立故障数。owner 和 entity 是原始标签，不能仅靠名称推断当前实例。--record-config 只筛记录所在文档的配置。被引用配置为空时保持未知。
+
+review 包含悬空、脱离上下文、断开、锁定和未知状态。锁定可以是设计意图。reference_coverage 统计整个装配，selected_by_state 仅统计命中的行。incomplete_records 或 unscoped_targets 非零时，结果为空也不足以排除依赖。工作目录内的路径按相对路径保存，目录外的绝对路径不参与文件反查。增量会重读有外部依赖或采集证据不全的零件，并复核相关配合。
+
+指定记录配置查传出引用时，文件和配置必须一起命中。传入查询只筛记录方，双向查询用 query_coverage.outgoing 提示该文件在所选配置下是否采集。diff 的 --show references 比较记录特征的原始引用行，保留重复次数，忽略遍历顺序。invalidate 的 context_parts 列出因外部依赖或采集证据不足而保守重读的文件，affected_instances 只列直接变更的安装位置。
+
+### 读配合时看覆盖范围
+
+`summary`、`review`、`focus`、`impact`、`mate` 和 `issues` 中的 `mate_coverage` 按全装配统计。局部查询的接口数仅含可以建索引的关系。出现 `reported_gaps` 时按相应类别和 `context` 查原因，同一失败可能同时造成未读与计数缺口，不要把各项相加当缺失配合数。
+
+- 在位配合标成 `inplace`。只有能核对组件、配置及引用实体的支持类型才进入关系图。总装基准端在摘要里写入 `owner_references`，位置从 0 开始。在详情中该端的角色为 `owner_reference`，没有邻接零件。局部接口可包含这种基准，`outside` 可以为空。
+- 同心配合的 `active` 和 `error` 描述求解状态。`axial_engagement=cannot_reach_selected_bore` 说明有限轴实体在轴向上够不到所选孔段，`solid_gap_mm` 给出该方向的间隔。应结合图纸核实两者是否应该接合。`unknown` 和 `not_evaluated` 均不足以断言已经接合。
+- `mate_coverage.axial_coverage` 的 `all` 和 `active` 分别统计全部已索引和有效的同心配合实例。每组的 `concentric` 等于分离提示、读到轴向记录但结论未知、未评估三项之和。嵌套子装配重复使用时按安装位置展开。读数只针对所选孔段，不能用来替代零件间最近距离或传动验收。
+- 新版会在识别到恒螺距螺旋及其圈数、螺距和高度互相吻合时显示 `unit=rev`。圈数可以是小数，`helix.derived` 表示是否由高度与螺距派生。这是只读证据，未增加直接改圈数的写操作。
+
+需要检查保存的活动配置时，可在预检命令增加 `--stored-configs`。该模式用大型设计审阅打开总装，未解析实体。检查同一组件文件的不同要求时，需先在工作副本中准备所需的标准件配置，不能把预览配置当作实际规格。
+
 把总装和引用件放在同一个项目目录下，可以保留子目录。例如，总装文件是 `C:\CAD\Robot\Robot.SLDASM`，要读的配置名是 `默认`。按实际情况改这三个参数，英文模板的配置可能叫 `Default`。
 
 ```powershell

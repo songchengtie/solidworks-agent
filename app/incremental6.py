@@ -28,7 +28,7 @@ STATE_CHANGES = frozenset(
 )
 
 
-def invalidation_plan(before, after, instances, mates, overlap_detail, overlap_rows):
+def invalidation_plan(before, after, instances, mates, overlap_detail, overlap_rows, references=()):
     """Return a deterministic, conservative reuse/invalidations decision.
 
     ``instances`` and ``mates`` are the rows already produced by ``delta6``.
@@ -80,6 +80,24 @@ def invalidation_plan(before, after, instances, mates, overlap_detail, overlap_r
             scope = row["scope"]
             for view in (before, after):
                 affect(view, view.paths.get("" if scope == "root" else scope))
+    # The native collector rereads driven features even when the bytes of
+    # the part itself are unchanged. Include both sides of any dependency edit.
+    reference_docs = {(r["file"], r["config"]) for r in references}
+    context_parts = set()
+    if references:
+        reasons.add("reference_changes")
+        geometry = True
+    if root_changed or instances or mates or references:
+        for view in (before, after):
+            context_parts.update(getattr(view, "context_parts", ()))
+        if context_parts:
+            reasons.add("context_part_refresh")
+            geometry = True
+        for view in (before, after):
+            affected_docs.update(doc for doc in view.docs if doc[0] in context_parts or doc in reference_docs)
+            for key, node in view.nodes.items():
+                if node.doc[0] in context_parts or node.doc in reference_docs:
+                    affect(view, key)
     uncertain = bool(overlap_detail.get("excluded_keys") or overlap_detail.get("comparable_all") is False)
     if overlap_rows:
         reasons.add("overlap_changes")
@@ -105,12 +123,12 @@ def invalidation_plan(before, after, instances, mates, overlap_detail, overlap_r
         invalidated = ["trace", "mates", "pairs", "shapes", "clashes"]
         mode = "full_reread"
         fallback = True
-    elif not root_changed and not instances and not mates and not overlap_rows and not uncertain:
+    elif not root_changed and not instances and not mates and not references and not overlap_rows and not uncertain:
         invalidated = []
         mode = "reuse_unchanged"
         fallback = False
     else:
-        invalidated = ["trace"] if root_changed or instances or mates else []
+        invalidated = ["trace"] if root_changed or instances or mates or references else []
         if mates or geometry or state:
             invalidated.extend(("mates", "pairs"))
         if geometry:
@@ -132,6 +150,7 @@ def invalidation_plan(before, after, instances, mates, overlap_detail, overlap_r
         "affected_instances": sorted(changed_paths),
         "dependency_scopes": sorted(dependency_paths),
         "affected_documents": doc_rows(affected_docs),
+        "context_parts": sorted(context_parts),
         "reusable_documents": doc_rows(all_docs - affected_docs),
         "reasons": sorted(reasons),
         "meaning": "只复用未受影响且已对齐的记录；无法证明实例对齐时退回全量重读。",

@@ -65,6 +65,7 @@ class PortalTests(unittest.TestCase):
             "snapshot": "after-seed",
             "changed_instances": 0,
             "changed_mates": 0,
+            "changed_reference_features": 0,
             "overlap_comparison": {"both_measured": False},
             "cache_plan": {"mode": "reuse_unchanged"},
         }

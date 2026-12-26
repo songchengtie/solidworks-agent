@@ -16,6 +16,7 @@ import spatial as geo
 BASE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from policy import constraints
+from references6 import reference_index
 from snapshot import ensure
 
 ROOT = "root"
@@ -107,14 +108,26 @@ class Link:
     ends: tuple
     issues: tuple
     active: bool
+    owner_positions: tuple = ()
 
     @property
     def nodes(self):
         return {i for i in self.ends if i}
 
+    @property
+    def axial_status(self):
+        if self.source["kind"] != "concentric":
+            return None
+        axial = self.source.get("axial")
+        if not axial:
+            return "not_evaluated"
+        if axial.get("engagement") == "cannot_reach_selected_bore":
+            return "cannot_reach_selected_bore"
+        return "unknown"
+
     def summary(self):
         m = self.source
-        return dict(
+        row = dict(
             id=self.id,
             scope=self.scope,
             name=m["name"],
@@ -126,6 +139,17 @@ class Link:
             suppressed=m.get("suppressed"),
             unresolved=list(self.issues),
         )
+        if self.owner_positions:
+            row["owner_references"] = [
+                dict(position=i, feature=(m["entities"][i].get("feature") or {}).get("name"))
+                for i in self.owner_positions
+            ]
+        status = self.axial_status
+        if status:
+            row["axial_engagement"] = status
+            if status == "cannot_reach_selected_bore":
+                row["solid_gap_mm"] = m["axial"].get("solid_gap_mm")
+        return row
 
 
 class Atlas:
@@ -179,7 +203,45 @@ class Atlas:
         self._tree(ctx["instances"])
         self._mates(ctx)
         self._audit(t)
+        (self.reference_rows, self.reference_coverage, self.context_parts,
+         self.reference_documents) = reference_index(t["records"], self.docs)
+        self.issues.extend(dict(kind="reference", **row) for row in self.reference_rows
+                           if row["state"] != "InContext")
         self.counts = self._counts()
+        self.mate_coverage = self._mate_coverage(ctx)
+
+    def _mate_coverage(self, ctx):
+        # A read failure has no trustworthy endpoints. Keep it at assembly
+        # level, separate from invalid links and occurrence-level counts.
+        reasons = Counter(item.get("reason") for item in ctx["issues"])
+        gaps = {k: reasons[k] for k in ("mate_unavailable", "mate_read", "mate_group") if reasons[k]}
+        issues = self.counts["issues"]
+        for k in ("mate_config_unread", "mate_count_gap", "unmounted_definition", "unread_instance"):
+            if issues.get(k):
+                gaps[k] = issues[k]
+        data = dict(scope="assembly", indexed_definitions=self.definitions,
+                    indexed_occurrences=len(self.links), reported_gaps=gaps,
+                    axial_gap_occurrences=issues.get("axial_gap", 0))
+        # Use the same occurrence expansion and activation rule as focus and impact.
+        # Unknown includes overlapping axial projections. Those alone cannot certify fit.
+        statuses = [(link.active, link.axial_status) for link in self.links.values()
+                    if link.source["kind"] == "concentric"]
+
+        def coverage(active_only):
+            counts = Counter(status for active, status in statuses if active or not active_only)
+            return dict(concentric=sum(counts.values()),
+                        cannot_reach_selected_bore=counts["cannot_reach_selected_bore"],
+                        unknown=counts["unknown"], not_evaluated=counts["not_evaluated"])
+
+        data["axial_coverage"] = dict(all=coverage(False), active=coverage(True))
+        if gaps:
+            data["limits"] = "配合统计仅含已索引记录。缺口按全装配列出，不能直接归给当前实例。用 issues 查 context 及对应类别。"
+        if statuses:
+            data["axial_note"] = ("按同心配合实例统计。unknown 表示有轴向记录但无法判定接合，"
+                                  "not_evaluated 表示没有轴向记录。零提示不能证明已接合。")
+            if data["axial_gap_occurrences"]:
+                data["axial_note"] += "所选孔段与轴实体的分离提示见 issues --kind axial_gap，需复核设计意图。"
+        return data
 
     def _tree(self, rows):
         seen = set()
@@ -308,13 +370,14 @@ class Atlas:
                     and m.get("warning") is False
                     and m.get("suppressed") is False
                 )
-                link = Link(lid, m, scope, ends, tuple(faults), active)
+                owner_positions = tuple(pos for pos, (_, why) in enumerate(pairs) if why == "owner_reference")
+                link = Link(lid, m, scope, ends, tuple(faults), active, owner_positions)
                 self.links[lid] = link
                 for u in link.nodes:
                     self.incident[u].add(lid)
                 if faults or m.get("error") or m.get("warning"):
                     self.issues.append(dict(kind="mate", detail=link.summary()))
-                if m.get("axial", {}).get("engagement") == "cannot_reach_selected_bore":
+                if link.axial_status == "cannot_reach_selected_bore":
                     self.issues.append(dict(kind="axial_gap", mate=lid, active=active, axial=m["axial"]))
                 if not active:
                     continue

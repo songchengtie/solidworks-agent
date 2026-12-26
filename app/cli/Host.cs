@@ -15,6 +15,47 @@ namespace SwJob {
 internal sealed partial class Host {
     [DllImport("ole32.dll")] static extern int GetRunningObjectTable(int reserved,out IRunningObjectTable table);
     [DllImport("ole32.dll")] static extern int CreateBindCtx(int reserved,out IBindCtx ctx);
+    // A worker preserved for review can outlive the CLI. Framework Process.Start
+    // inherits handles, including redirected JSON pipes and duplicated handles.
+    // Launch only our hidden worker, with its own environment and no inheritance.
+    [StructLayout(LayoutKind.Sequential)]
+    struct StartupInfo {
+        public int size;
+        public IntPtr reserved,desktop,title;
+        public int x,y,width,height,xChars,yChars,fill,flags;
+        public short showWindow,reservedSize;
+        public IntPtr reservedBytes,input,output,error;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct ProcessInfo {
+        public IntPtr process,thread;
+        public int pid,tid;
+    }
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+    static extern bool CreateProcessW(string application,System.Text.StringBuilder command,
+        IntPtr processSecurity,IntPtr threadSecurity,bool inheritHandles,uint flags,byte[] environment,
+        string directory,ref StartupInfo startup,out ProcessInfo pi);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+    static Process StartWorkerProcess(ProcessStartInfo info){
+        const uint NoWindow=0x08000000,UnicodeEnv=0x400;
+        var start=new StartupInfo{size=Marshal.SizeOf(typeof(StartupInfo)),flags=1,showWindow=0};
+        var args=new System.Text.StringBuilder("\""+info.FileName+"\" "+info.Arguments);
+        var env=info.EnvironmentVariables;
+        var entries=env.Keys.Cast<string>().OrderBy(k=>k,StringComparer.OrdinalIgnoreCase)
+            .Select(k=>k+"="+env[k]);
+        var block=System.Text.Encoding.Unicode.GetBytes(String.Join("\0",entries)+"\0\0");
+        if(!CreateProcessW(info.FileName,args,IntPtr.Zero,IntPtr.Zero,false,NoWindow|UnicodeEnv,
+            block,null,ref start,out ProcessInfo pi))
+            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        try{
+            var worker=Process.GetProcessById(pi.pid);
+            // Retain a managed handle before returning. ObserveExit needs the
+            // same process after the PID has disappeared from the process list.
+            try{_ = worker.Handle;return worker;}
+            catch{worker.Dispose();throw;}
+        }
+        finally{CloseHandle(pi.thread);CloseHandle(pi.process);}
+    }
     static void Release(object o){if(o!=null&&Marshal.IsComObject(o))Marshal.ReleaseComObject(o);}
     [MethodImpl(MethodImplOptions.NoInlining)]
     static ISldWorks Find(int pid){
@@ -101,7 +142,7 @@ internal sealed partial class Host {
         info.EnvironmentVariables["SWJOB_REQUEST_SHA"]=FileHash(Path.Combine(attempt,"request.json"));
         info.EnvironmentVariables["SWJOB_WORKER_SHA"]=FileHash(typeof(Plan).Assembly.Location);
         AcquireStartup();
-        proc=Process.Start(info);
+        proc=StartWorkerProcess(info);
         Summary["sw_pid"]=proc.Id;Summary["born_utc"]=proc.StartTime.ToUniversalTime().ToString("o");
         C=new RunContext(attempt,proc.Id,data);
         Exception fail=null;
@@ -129,6 +170,7 @@ internal sealed partial class Host {
             Summary["control_initial"]=sw.UserControl;
             Summary["revision"]=sw.RevisionNumber(); Summary["startup_ms"]=clock.ElapsedMilliseconds;
             options=Options.Select(i=>sw.GetUserPreferenceToggle(i)).ToArray();
+            Summary["option_ids"]=Options;
             Summary["options_before"]=options;cwd=sw.GetCurrentWorkingDirectory();
             command=sw.CommandInProgress;
             owned=true; sw.UserControl=false; if(sw.Visible)sw.Visible=false;
@@ -238,7 +280,7 @@ internal sealed partial class Host {
         long next=3000;
         while(requested && !proc.WaitForExit(0) && elapsed.Elapsed.TotalMinutes<10){
             if(disconnected&&StartupValue()==0&&!workaround.ContainsKey("early_restore")){
-                RestoreStartup(true);workaround["early_restore"]=true;
+                RestoreStartup(false);workaround["early_restore"]=true;
             }
             if(elapsed.ElapsedMilliseconds>=next){
                 var detail=new D{{"ms",elapsed.ElapsedMilliseconds}};

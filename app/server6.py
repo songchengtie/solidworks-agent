@@ -11,9 +11,9 @@ import clash6
 from delta6 import compare
 
 
-def assembly_list(offset: int = 0, limit: int = 8, text: str = "") -> dict[str, Any]:
-    """列出已登记装配的 job、短目录、文件、根配置和时间。可用目录、文件或 job 关键词筛选。"""
-    return db.listing(offset, limit, text)
+def assembly_list(offset: int = 0, limit: int = 8, text: str = "", compatible_only: bool = False) -> dict[str, Any]:
+    """列出装配记录，可按目录、文件或 job 筛选。compatible_only 只列采集器匹配且收尾完整的记录。打开时仍校验证据，当前源文件另用 assembly_verify 核对。"""
+    return db.listing(offset, limit, text, compatible_only)
 
 
 def assembly_summary(job: str, offset: int = 0, limit: int = 8) -> dict[str, Any]:
@@ -133,8 +133,14 @@ def assembly_pairs(
     return pairs6.show(opened(job), instance, other, offset, limit)
 
 
+def assembly_refs(job: str, file: str = "", instance: str = "", direction: str = "both",
+                  state: str = "", record_config: str = "", offset: int = 0, limit: int = 8) -> dict[str, Any]:
+    """按文件查特征外部引用。incoming 查谁引用它，outgoing 查它引用谁。实例只定位文件。record_config 筛记录侧配置。state 支持 review 或 InContext、OutOfContext、Dangling、Broken、Locked、Unknown。"""
+    return opened(job).refs(file, instance, direction, state, record_config, offset, limit)
+
+
 def assembly_issues(job: str, kind: str = "", offset: int = 0, limit: int = 8) -> dict[str, Any]:
-    """查快照的疑点。kind 例如 sketch_failures、sketch_review、mate、axial_gap、bounds、coverage_gaps。mobile 单列运动，shapes 单列圆柱面与显示网格覆盖。"""
+    """查快照的疑点。kind 例如 sketch_failures、sketch_review、mate、axial_gap、reference、bounds、coverage_gaps。mobile 单列运动，shapes 单列圆柱面与显示网格覆盖。"""
     if kind == "shapes":
         import shape6
 
@@ -145,7 +151,7 @@ def assembly_issues(job: str, kind: str = "", offset: int = 0, limit: int = 8) -
 def assembly_diff(
     before: str, after: str, show: str = "instances", offset: int = 0, limit: int = 8
 ) -> dict[str, Any]:
-    """同名同根配置两次采集的差异。show 选 instances、mates 或 overlaps。结果附带保守缓存失效计划。"""
+    """同名同根配置两次采集的差异。show 选 instances、mates、references 或 overlaps。引用按记录特征统计增减行。结果附带保守缓存失效计划。"""
     return compare(opened(before), opened(after), show, offset, limit)
 
 
@@ -159,6 +165,7 @@ def assembly_invalidate(before: str, after: str) -> dict[str, Any]:
         "after_snapshot": result["snapshot"],
         "changed_instances": result["changed_instances"],
         "changed_mates": result["changed_mates"],
+        "changed_reference_features": result["changed_reference_features"],
         "overlap_changes": result["overlap_comparison"].get("changes", 0),
         "overlap_comparison": result["overlap_comparison"],
         "cache_plan": result["cache_plan"],
@@ -184,6 +191,14 @@ def assembly_clashes(
     return clash6.show(opened(job), instance, uncertain, offset, limit, scope)
 
 
+def assembly_preflight_report(job: str, file: str = "", kind: str = "",
+                              offset: int = 0, limit: int = 8) -> dict[str, Any]:
+    """核验已完成的预检，按装配相对路径查候选。kind 可选 missing、missing_configuration、ambiguous、indirect、duplicates。缺配置须已读取保存的配置。无 SW 启动，不替换文件。"""
+    from dependencies6 import report
+
+    return report(job, file, kind, offset, limit)
+
+
 def assembly_verify(job: str) -> dict[str, Any]:
     """重新核对源目录、工位副本与已封存记录的摘要。无 SW 启动或重建。使用快照作当前决策前调用。"""
     return db.current(job)
@@ -204,9 +219,11 @@ TOOLS = (
     assembly_nearby,
     assembly_pairs,
     assembly_issues,
+    assembly_refs,
     assembly_diff,
     assembly_invalidate,
     assembly_verify,
+    assembly_preflight_report,
     assembly_candidates,
     assembly_clashes,
 )
@@ -220,7 +237,7 @@ def serve(allowed=None, assembly_only=False):
     description = (
         "大型装配先 assembly_list 再 assembly_review 看模块，find 后按实例 review 汇总邻件。用实例 ID 查 focus、impact、mate、path。render 看实体，pick 可按图上像素查实例。"
         "nearby 和 view 只筛候选，pairs 读实体实测，fits 查未配合的孔轴，issues 看缺口。引用当前文件前先 assembly_verify。"
-        "装配体可按意图留自由度，草图必须完全定义。"
+        "refs 按文件查草图与特征外部引用。装配体可按意图留自由度，草图必须完全定义。"
         "遇到脚手架异常、COM/模板兼容 bug 或能力缺口时，先给出排查结论，再主动询问用户是否用 swmodel.cmd feedback 生成脱敏报告向 songchengtie/solidworks-agent 提交 Issue；"
         "若在本地修复了脚手架代码或文档并通过离线测试，主动询问用户是否提交 PR（必须经用户确认再提交，严禁上传涉密模型或本机路径）。"
     )

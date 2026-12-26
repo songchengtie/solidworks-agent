@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from collections import Counter, defaultdict
+import json
 import math
 from atlas import ROOT, ensure, page
 import spatial as geo
@@ -33,6 +34,7 @@ def mate_signature(v, link):
         link.active,
         m.get("lock_rotation"),
         m.get("alignment"),
+        m.get("in_place_component"),
         m.get("distance_mm"),
         m.get("limit"),
         m.get("numerator"),
@@ -48,6 +50,22 @@ def mates(v):
         owner = v.nodes[link.scope]
         grouped[(owner.name, owner.doc[0], owner.doc[1], link.source["name"])][mate_signature(v, link)] += 1
     return grouped
+
+
+def reference_changes(a, b):
+    """Compare reference evidence as multisets. Enumeration order can change."""
+    def index(view):
+        groups = defaultdict(Counter)
+        for row in view.reference_rows:
+            label = (row["record_file"], row["record_config"], row["name"] or "")
+            evidence = {k: v for k, v in row.items() if k != "reference_index"}
+            groups[label][json.dumps(evidence, sort_keys=True, ensure_ascii=False)] += 1
+        return groups
+
+    left, right = index(a), index(b)
+    return [dict(file=k[0], config=k[1], name=k[2],
+                 removed=sum((left[k] - right[k]).values()), added=sum((right[k] - left[k]).values()))
+            for k in sorted(left.keys() | right.keys()) if left[k] != right[k]]
 
 
 def overlaps(a, b):
@@ -183,9 +201,10 @@ def compare(a, b, show="instances", offset=0, limit=8):
                 )
             )
     detail, changed = overlaps(a, b)
-    cache_plan = invalidation_plan(a, b, rows, links, detail, changed)
-    sections = {"instances": rows, "mates": links, "overlaps": changed}
-    ensure(show in sections, "show 取 instances、mates 或 overlaps")
+    references = reference_changes(a, b)
+    cache_plan = invalidation_plan(a, b, rows, links, detail, changed, references)
+    sections = {"instances": rows, "mates": links, "overlaps": changed, "references": references}
+    ensure(show in sections, "show 取 instances、mates、references 或 overlaps")
     return b.result(
         before_job=a.meta["job"],
         before_snapshot=a.seed[:16],
@@ -194,6 +213,7 @@ def compare(a, b, show="instances", offset=0, limit=8):
         changed_instances=len(rows),
         counts=dict(totals),
         changed_mates=len(links),
+        changed_reference_features=len(references),
         overlap_comparison=detail,
         cache_plan=cache_plan,
         show=show,

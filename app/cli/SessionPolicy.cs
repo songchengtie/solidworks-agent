@@ -37,20 +37,25 @@ internal sealed partial class Host {
         try { workaround["code"]=sw.UnloadAddIn(path); }
         finally { RestoreStartup(false); }
     }
-    void RestoreStartup(bool closing){
-        if(!disconnected)return;
-        int current=StartupValue();
-        workaround[closing?"after_exit":"after_unload"]=current;
-        if(current==0){
-            using(var k=Registry.CurrentUser.OpenSubKey(IcanStartup,true)){
-                Check(k!=null&&k.GetValueKind("")==RegistryValueKind.DWord,"restore_failed","无法验证 Ican 启动项类型");
-                if(k.GetValue("") is int v&&v==0){k.SetValue("",1,RegistryValueKind.DWord);k.Flush();}
-            }
+    static void RestoreIcanBit(){
+        using(var k=Registry.CurrentUser.OpenSubKey(IcanStartup,true)){
+            Check(k!=null&&k.GetValueKind("")==RegistryValueKind.DWord,"restore_failed","无法验证 Ican 启动项类型");
+            if(k.GetValue("") is int v&&v==0){k.SetValue("",1,RegistryValueKind.DWord);k.Flush();}
         }
+    }
+    void RestoreStartup(bool closing){
+        int current=StartupValue();
+        bool exited=closing&&Summary.B("exit_signalled");
+        workaround[exited?"observed_at_exit":closing?"at_handoff":"after_unload"]=current;
+        if(disconnected&&current==0)RestoreIcanBit();
         int restored=StartupValue();
         workaround["restored"]=restored;
+        if(exited)workaround["after_exit"]=restored;
+        else if(closing)workaround["pending_exit"]=true;
         C.Save("exit-policy",workaround);
-        Check(restored==workaround.I("before"),"restore_failed","Ican 启动项未回到进入任务时的值");
+        Check(restored==workaround.I("before"),"restore_failed",disconnected?
+            "Ican 启动项未回到进入任务时的值":"Ican 启动项在会话中变化，脚手架未更改该设置");
+        if(closing&&!exited)WatchDelayedExit();
     }
 }
 }

@@ -54,7 +54,8 @@ public sealed partial class Plan {
             switch(op){
                 case "empty":step.Only("op");break;
                 case "dependencies":
-                    step.Only("op files repeat expected_refs preflight");
+                    step.Only("op files repeat expected_refs preflight stored_configs");
+                    Check(!step.B("stored_configs")||step.B("preflight"),"bad_scope","stored_configs 仅用于递归装配预检");
                     Check(step.I("repeat",1)>=1&&step.I("repeat",1)<=5,"repeat","1..5");
                     string[] names=Strings(step.Arr("files"));
                     Check(names.Length>0 && names.All(m=>known.Contains(RelPath(m)) && m.EndsWith(".SLDASM",StringComparison.OrdinalIgnoreCase)),"missing_file","files 必须是输入目录内装配文件的相对路径");

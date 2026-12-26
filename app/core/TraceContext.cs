@@ -26,11 +26,13 @@ public sealed partial class Batch {
         return q;
     }
     static D MateEnd(IMateEntity2 e){
-        var c=e.ReferenceComponent as IComponent2;
+        return DescribeMateEnd(e.ReferenceComponent as IComponent2,e.ReferenceType2,e.Reference);
+    }
+    static D DescribeMateEnd(IComponent2 c,int refType,object entity){
         var row=new D{{"component",c?.Name2},{"file",c==null?null:Path.GetFileName(c.GetPathName())},
-            {"config",c?.ReferencedConfiguration},{"ref_type",e.ReferenceType2}};
+            {"config",c?.ReferencedConfiguration},{"ref_type",refType}};
         row["selection_type"]=EnumLabel(typeof(swSelectType_e),row.I("ref_type"),"swSel");
-        object entity=e.Reference;if(c!=null&&!String.IsNullOrEmpty(c.ReferencedConfiguration)&&(c.GetSuppression2()==2||c.GetSuppression2()==3)){try{row["definition_pose"]=Pose(c);}catch(Exception error)when(OptionalRead(error)||error is JobError){row["pose_error"]=Err(error);}}
+        if(c!=null&&!String.IsNullOrEmpty(c.ReferencedConfiguration)&&(c.GetSuppression2()==2||c.GetSuppression2()==3)){try{row["definition_pose"]=Pose(c);}catch(Exception error)when(OptionalRead(error)||error is JobError){row["pose_error"]=Err(error);}}
         if(entity is IFace2 f){
             row["entity"]="face";
             var face=Surface.Read(f);
@@ -79,6 +81,61 @@ public sealed partial class Batch {
                 }
             }
         }else row["entity"]=entity is IVertex?"vertex":entity==null?"unknown":"other";
+        return row;
+    }
+    // IsSame may return 0 for two wrappers of the same assembly plane.
+    // Compare persistent references in the owning document and require the
+    // mate's parent feature and the named plane to agree as well.
+    static bool IsOwnerDatum(IAssemblyDoc assembly,IFeature mate,IFeature entity,string name){
+        if(!CI.Equals(entity.Name,name)||!(assembly.FeatureByName(name) is IFeature plane)||
+           FKey(plane)!=FKey(entity)||!Values(mate.GetParents()).OfType<IFeature>().Any(p=>FKey(p)==FKey(plane)))
+            return false;
+        var ext=((IModelDoc2)assembly).Extension;
+        var a=ext.GetPersistReference3(entity) as byte[];
+        var b=ext.GetPersistReference3(plane) as byte[];
+        return a?.Length>0&&b?.Length>0&&ext.IsSamePersistentID(a,b)==(int)swObjectEquality.swObjectSame;
+    }
+    // In-place mates expose IMateInPlace independently of IMate2. They have
+    // no IMate2.Type or Alignment. Never treat one as a measured seating face.
+    D InPlaceRow(IAssemblyDoc assembly,IFeature feature,IMateInPlace mate,string file,string config){
+        var inserted=mate.Component;
+        if(inserted==null||mate.GetMateEntityCount()!=2)
+            throw new InvalidOperationException("在位配合的组件或两端引用不完整");
+        var ends=new List<D>();
+        bool found=false;
+        for(int i=0;i<2;i++){
+            string name=mate.get_MateComponentName(i);
+            int type=mate.get_MateEntityType(i);
+            object entity=mate.get_MateEntity(i);
+            bool plane=type==(int)swSelectType_e.swSelDATUMPLANES&&
+                entity is IFeature f&&f.GetTypeName2()=="RefPlane";
+            if(String.IsNullOrWhiteSpace(name)||!(plane||type==(int)swSelectType_e.swSelFACES&&entity is IFace2))
+                throw new InvalidOperationException("未核实的在位配合端点 "+type);
+            var c=(entity as IEntity)?.GetComponent() as IComponent2;
+            if(c!=null){
+                if(!CI.Equals(name,c.Name2)||String.IsNullOrEmpty(c.GetPathName())||
+                   String.IsNullOrEmpty(c.ReferencedConfiguration))
+                    throw new InvalidOperationException("在位配合的组件身份不符 "+name);
+                if(CI.Equals(name,inserted.Name2)&&CI.Equals(c.GetPathName(),inserted.GetPathName())&&
+                   c.ReferencedConfiguration==inserted.ReferencedConfiguration)found=true;
+                ends.Add(DescribeMateEnd(c,type,entity));
+            }else{
+                // SW returns the plane name in MateComponentName for an
+                // assembly datum. Verify identity before binding to its owner.
+                if(!plane||!IsOwnerDatum(assembly,feature,(IFeature)entity,name))
+                    throw new InvalidOperationException("未核实的在位配合装配基准 "+name);
+                var end=DescribeMateEnd(null,type,entity);
+                end["component"]=Path.GetFileNameWithoutExtension(file);
+                end["file"]=file;end["config"]=config;
+                ends.Add(end);
+            }
+        }
+        if(!found)throw new InvalidOperationException("在位配合缺少被插入组件");
+        int code=feature.GetErrorCode2(out bool warning);
+        var row=new D{{"name",feature.Name},{"file",file},{"config",config},{"feature_id",feature.GetID()},
+            {"kind","inplace"},{"type",(int)swMateType_e.swMateUNKNOWN},{"in_place_component",inserted.Name2},
+            {"error",code},{"warning",warning},{"suppressed",Suppressed(feature)},{"entities",ends}};
+        if(code!=0)row["error_name"]=EnumLabel(typeof(swFeatureError_e),code,"swFeatureError");
         return row;
     }
     static D MateRow(IFeature f,IMate2 mate,string file,string config){
@@ -143,20 +200,30 @@ public sealed partial class Batch {
         var seen=new HashSet<string>(CI);
         // In a targeted trace, first read endpoint names only. Geometry is needed
         // for the target and its direct neighbours (including both mates of a bolt).
-        var candidates=new List<Tuple<IFeature,IMate2,string[]>>();
+        var candidates=new List<Tuple<IFeature,object,string[]>>();
         var relevant=focus==null?null:new HashSet<string>(focus,CI);
         int reusedCount=0;
-        void Measure(IFeature f,IMate2 m){
+        void Measure(IFeature f,object specific){
             try{
+                var m=specific as IMate2;
+                var place=m==null?specific as IMateInPlace:null;
                 if(reusableByName!=null&&dirtyComponents!=null&&reusableByName.TryGetValue(f.Name,out var cached)&&
-                   cached.I("feature_id",-1)==f.GetID()&&cached.B("suppressed")==Suppressed(f)){
+                   cached.I("feature_id",-1)==f.GetID()&&cached.B("suppressed")==Suppressed(f)&&
+                   (place!=null)==(cached.S("kind","")=="inplace")){
                     int code=f.GetErrorCode2(out bool warn);
                     if(code==cached.I("error",-1)&&warn==cached.B("warning")){
                         var ents=cached.Items("entities",true);
-                        bool clean=ents.Length==m.GetMateEntityCount();
+                        bool clean=ents.Length==(place!=null?place.GetMateEntityCount():m.GetMateEntityCount());
+                        if(place!=null)clean&=CI.Equals(cached.S("in_place_component",""),place.Component?.Name2);
                         for(int j=0;clean&&j<ents.Length;j++){
                             string cname=ents[j].V("component") as string;
-                            if(cname!=null&&dirtyComponents.Contains(cname))clean=false;
+                            if(String.IsNullOrEmpty(cname)||dirtyComponents.Contains(cname)){clean=false;break;}
+                            if(place!=null){
+                                string expected=CI.Equals(ents[j].S("file"),file)?
+                                    (ents[j].V("feature") as D)?.S("name",""):cname;
+                                clean=!String.IsNullOrEmpty(expected)&&CI.Equals(expected,place.get_MateComponentName(j))&&
+                                    place.get_MateEntityType(j)==ents[j].I("ref_type",-1);
+                            }
                         }
                         if(clean){
                             context.mates.Add(cached);
@@ -167,7 +234,7 @@ public sealed partial class Batch {
                     }
                 }
                 if(++context.measured_mates%128==0)C.CancelPoint();
-                context.mates.Add(MateRow(f,m,file,cfg));
+                context.mates.Add(place!=null?InPlaceRow((IAssemblyDoc)a,f,place,file,cfg):MateRow(f,m,file,cfg));
             }catch(Exception e)when(OptionalRead(e)){context.Issue(file+"/"+f.Name,"mate_read",e.Message);}
         }
         int groupCount=0;
@@ -177,14 +244,18 @@ public sealed partial class Batch {
                 Check(++n<100000&&depth<64,"mate_limit",file);
                 if(!seen.Add(FKey(f)))continue;
                 try{
-                    if(f.GetSpecificFeature2() is IMate2 m){
+                    var specific=f.GetSpecificFeature2();
+                    var m=specific as IMate2;
+                    var place=m==null?specific as IMateInPlace:null;
+                    if(m!=null||place!=null){
                         if(++context.scanned_mates%128==0)C.CancelPoint();
-                        if(focus==null){Measure(f,m);continue;}
-                        int countEnds=m.GetMateEntityCount();
+                        if(focus==null){Measure(f,specific);continue;}
+                        int countEnds=place!=null?place.GetMateEntityCount():m.GetMateEntityCount();
                         var names=new string[countEnds];
-                        for(int j=0;j<countEnds;j++)names[j]=m.MateEntity(j)?.ReferenceComponent?.Name2;
+                        for(int j=0;j<countEnds;j++)names[j]=place!=null?place.get_MateComponentName(j):
+                            m.MateEntity(j)?.ReferenceComponent?.Name2;
                         if(names.Any(n=>n!=null&&focus.Contains(n)))relevant.UnionWith(names.Where(n=>n!=null));
-                        candidates.Add(Tuple.Create(f,m,names));
+                        candidates.Add(Tuple.Create(f,specific,names));
                     }
                     else if(f.GetTypeName2().EndsWith("Folder",StringComparison.Ordinal))Group(f,depth+1);
                     else context.Issue(file+"/"+f.Name,"mate_unavailable",f.GetTypeName2());
@@ -263,6 +334,11 @@ public sealed partial class Batch {
         if(incBase!=null&&fileHashes!=null){
             var changedFiles=new HashSet<string>(CI);
             foreach(var kv in fileHashes)if(!incBase.FileSha.TryGetValue(kv.Key,out var os)||!CI.Equals(os,kv.Value))changedFiles.Add(kv.Key);
+            // A driven bore may change without a change to the owning file or
+            // the instance pose. Recheck endpoints for both old and new context.
+            foreach(var r in files)
+                if(!r.assembly&&(r.references.Count>0||r.issues.Count>0))incBase.ContextParts.Add(r.file);
+            changedFiles.UnionWith(incBase.ContextParts);
             dirtyComponents=new HashSet<string>(CI);
             foreach(var row in context.instances){
                 string n=row.S("name");

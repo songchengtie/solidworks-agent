@@ -471,6 +471,10 @@ def main() -> None:
         batch = dict(op="dependencies", files=["one/asm.SLDASM", r"two\asm.SLDASM"], preflight=True)
         plan = run("preflight_nested", dict(base, steps=[batch]))
         assert plan["planned_writes"] == [] and not plan["cold_reopen"]
+        view = run("preflight_stored_configs", dict(base, steps=[dict(batch, stored_configs=True)]))
+        assert view["planned_writes"] == [] and not view["cold_reopen"]
+        reject("preflight_view_only", dict(base, steps=[dict(batch, preflight=False, stored_configs=True)]), "bad_scope")
+        reject("preflight_view_bool", dict(base, steps=[dict(batch, stored_configs=1)]), "invalid_field")
         reject("preflight_repeat", dict(base, steps=[dict(batch, repeat=2)]), "bad_scope")
         reject("preflight_duplicate", dict(base, steps=[
             dict(batch, files=["one/asm.SLDASM", r"ONE\asm.sldasm"])]), "duplicate_target")

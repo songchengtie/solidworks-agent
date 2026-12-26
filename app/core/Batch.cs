@@ -6,6 +6,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using SolidWorks.Interop.sldworks;
+using SolidWorks.Interop.swconst;
 using D=System.Collections.Generic.Dictionary<string,object>;
 using static SwJob.Util;
 namespace SwJob {
@@ -13,6 +14,27 @@ public sealed partial class Batch {
     readonly ISldWorks Sw;
     readonly RunContext C;
     public Batch(ISldWorks app,RunContext c){Sw=app;C=c;}
+    bool? toolboxDefault;
+    int referencesCheckedAt=-1;
+    string referencesCheckedPath;
+    List<D> referencesAtOpen;
+    void UseAssemblyCopy(){
+        // A silent, read-only assembly open can still create configurations in the
+        // system Toolbox before CheckDocs has a chance to reject the foreign part.
+        if(!toolboxDefault.HasValue)toolboxDefault=Sw.GetUserPreferenceToggle(ToolboxDefaultSearch);
+        if(Sw.GetUserPreferenceToggle(ToolboxDefaultSearch))Sw.SetUserPreferenceToggle(ToolboxDefaultSearch,false);
+        bool active=Sw.GetUserPreferenceToggle(ToolboxDefaultSearch);
+        C.Report("toolbox.search",new{before=toolboxDefault.Value,during=active});
+        Check(!active,"toolbox_search","不能关闭系统 Toolbox 优先搜索，未打开装配");
+    }
+    void RestoreToolboxSearch(){
+        if(!toolboxDefault.HasValue)return;
+        bool before=toolboxDefault.Value;
+        if(Sw.GetUserPreferenceToggle(ToolboxDefaultSearch)!=before)Sw.SetUserPreferenceToggle(ToolboxDefaultSearch,before);
+        bool after=Sw.GetUserPreferenceToggle(ToolboxDefaultSearch);
+        C.Report("toolbox.restore",new{before,after});
+        Check(before==after,"restore_failed","Toolbox 搜索设置未恢复");
+    }
     IModelDoc2 cachedReadDoc;
     string cachedReadFile;
     string cachedReadConfig;
@@ -146,7 +168,8 @@ public sealed partial class Batch {
             }
         }catch{}finally{graphicsFrameActive=false;}
     }
-    public void CheckDocs(){
+    public void CheckDocs()=>CheckDocs(null);
+    void CheckDocs(IAssemblyDoc verifyAssembly,SavedView saved=null){
         Guard();
         var docs=Values(Sw.GetDocuments());
         Check(docs.Length==Sw.GetDocumentCount(),"doc_count","无法确认完整的文档清单");
@@ -160,6 +183,51 @@ public sealed partial class Batch {
             Check((pattern||C.Verify||C.Steps.Any(s=>s.S("op")=="clash"||s.S("op")=="pairs"||s.S("op")=="shape"||s.S("op")=="trace"||s.S("op")=="probe"||s.S("op")=="turn"||s.S("op")=="export"||s.S("op")=="props"||s.S("op")=="drawing_sheet"||s.S("op")=="fab_pack")&&!C.Steps.Any(Plan.Writes))&&
                 TraceOwner(doc,docs.Cast<IModelDoc2>())!=null,"foreign_document","发现非任务文档，保留现场 "+path);
         }
+        if(verifyAssembly!=null)CheckToolboxReferences(verifyAssembly,docs,saved);
+    }
+    // SW can silently bind a missing size to the master's preview. Test each
+    // occurrence's referenced configuration, never just the active document.
+    internal static bool InvalidToolboxConfig(int kind,string config,string[] known){
+        if(kind==(int)swToolBoxPartType_e.swNotAToolboxPart)return false;
+        return String.IsNullOrWhiteSpace(config)||CI.Equals(config,"PreviewCfg")||
+            (kind==(int)swToolBoxPartType_e.swToolboxStandardPart&&CI.Equals(config,"Default"))||
+            !known.Contains(config,CI);
+    }
+    void CheckToolboxReferences(IAssemblyDoc asm,object[] loaded,SavedView saved){
+        var parts=new Dictionary<string,(int kind,string[] known,SavedOccurrence[] requested)>(CI);
+        var library=saved==null?new HashSet<string>(CI):
+            new HashSet<string>(referencesAtOpen.Where(LibraryReference).Select(l=>l.S("name")),CI);
+        foreach(IModelDoc2 doc in loaded){
+            if(!(doc is IPartDoc))continue;
+            int kind=doc.Extension.ToolboxPartType;
+            string file=doc.GetPathName();
+            bool storedLibrary=library.Contains(Path.GetFileName(file));
+            if(kind==(int)swToolBoxPartType_e.swNotAToolboxPart&&!storedLibrary)continue;
+            var proof=storedLibrary?SavedRequests(saved,file):null;
+            parts[file]=(kind,Strings(doc.GetConfigurationNames()),proof);
+        }
+        if(parts.Count==0)return;
+        int checkedCount=0,compared=0;
+        var invalid=new List<string>();
+        foreach(IComponent2 component in Values(asm.GetComponents(false))){
+            if(component.IsSuppressed())continue;
+            var part=component.GetModelDoc2() as IModelDoc2;
+            string path=part?.GetPathName()??component.GetPathName();
+            if(String.IsNullOrEmpty(path)||!parts.TryGetValue(path,out var item))continue;
+            checkedCount++;
+            string config=component.ReferencedConfiguration;
+            string wanted=null;
+            if(item.requested!=null){
+                wanted=RequestedConfig(item.requested,component.GetSelectByIDString());
+                if(!String.IsNullOrEmpty(wanted))compared++;
+            }
+            if(part==null||InvalidToolboxConfig(item.kind,config,item.known)||
+                (item.requested!=null&&(String.IsNullOrWhiteSpace(wanted)||!CI.Equals(wanted,config))))
+                invalid.Add(component.Name2+" ["+config+"]"+(item.requested==null?"":" 需 ["+(wanted??"待核实")+"]"));
+        }
+        C.Report("toolbox.references",new{files=parts.Count,instances=checkedCount,compared,invalid});
+        Check(invalid.Count==0,"toolbox_configuration",
+            "Toolbox 规格缺失、不符或无法核实，请在输入副本中核对原规格。共 "+invalid.Count+" 处 "+String.Join(", ",invalid.Take(4)));
     }
     string TraceOwner(IModelDoc2 doc,IEnumerable<IModelDoc2> loaded){
         if(!doc.Extension.IsVirtualComponent3(out object paths,out object titles))return null;
@@ -239,7 +307,9 @@ public sealed partial class Batch {
             C.Save("steps",C.Results);
             C.Report(op+".done",new{work_ms=work,total_ms=t.ElapsedMilliseconds});
         }
-        }finally{ExitGraphicsFrame();}
+        }finally{
+            try{RestoreToolboxSearch();}finally{ExitGraphicsFrame();}
+        }
         if(Sw.GetDocumentCount()>0){DrainObjects();Close();}
     }
     object Dependencies(D s){
@@ -248,17 +318,22 @@ public sealed partial class Batch {
         var all=Strings(s.Arr("files"));
         if(s.B("preflight")){
             int blocked=0;
+            bool opened=false;
             foreach(var file in all.Select(RelPath)){
                 C.Report("dependencies.preflight",file);
                 var issues=new List<D>();
                 var review=new List<D>();
                 var links=StoredReferences(file,issues,review);
                 int embedded=links.Count(x=>x.B("embedded_candidate"));
+                if(s.B("stored_configs")){
+                    var view=ReviewSavedView(file,links,issues,out bool viewed);
+                    opened|=viewed;
+                    rows.Add(new{file,references=links.Count,embedded_candidates=embedded,issues,path_review=review,configuration_view=view});
+                }else rows.Add(new{file,references=links.Count,embedded_candidates=embedded,issues,path_review=review});
                 if(issues.Count>0)blocked++;
-                rows.Add(new{file,references=links.Count,embedded_candidates=embedded,issues,path_review=review});
             }
             C.SaveArtifact("references-"+(C.Index+1),rows);
-            return new{assemblies=all.Length,blocked,opened=false};
+            return new{assemblies=all.Length,blocked,opened};
         }
         var first=new Dictionary<string,string>(CI);
         for(int i=0;i<counts.Length;i++){
@@ -288,14 +363,26 @@ public sealed partial class Batch {
         string path=C.FileOf(step.S("file"));
         string cfg=step.S("config","");
         int err=0,warn=0, type=path.EndsWith(".SLDASM",StringComparison.OrdinalIgnoreCase)?2:1;
+        SavedView saved=null;
+        if(type==2){
+            if(referencesCheckedAt!=C.Index||!CI.Equals(referencesCheckedPath,path))
+                StoredReferences(step.S("file"));
+            if(referencesAtOpen.Any(LibraryReference)){
+                saved=ReadSavedView(step.S("file"),cfg);
+                Check(saved.problem==null,"toolbox_configuration","无法读取装配保存的规格 "+saved.problem);
+            }else UseAssemblyCopy();
+        }
         C.Report("open",new{path,cfg,write});
         uint input=InputTime();
         IModelDoc2 doc=(IModelDoc2)Sw.OpenDoc6(path,type,(write?1:3)|(type==2?64:0),cfg,ref err,ref warn);
         ReclaimControl(input,"open");
         C.Report("open.return",new{err,warn,visible=Sw.Visible,control=Sw.UserControl});
+        Check((warn&(int)swFileLoadWarning_e.swFileLoadWarning_ComponentMissingReferencedConfig)==0,
+            "missing_reference_config","装配引用的零件配置缺失，请补齐配置后重试 "+Path.GetFileName(path));
         Check(doc!=null&&err==0&&(warn&~(write?32:34))==0,"open_failed",path+" error="+err+" warn="+warn);
         Check(Same(doc.GetPathName(),path),"wrong_document",doc.GetPathName());
         if(cfg!="") Check(((IConfiguration)doc.GetActiveConfiguration()).Name==cfg,"wrong_config",cfg);
+        if(saved!=null)Check(CI.Equals(saved.active,Active(doc)),"wrong_config","审阅和解析的装配配置不同");
         if(type==2){
             var asm=(IAssemblyDoc)doc;
             C.Report("resolve.start",Path.GetFileName(path));
@@ -313,7 +400,7 @@ public sealed partial class Batch {
             }
             C.Report("resolved",new{code=resolved,fallback_resolved=fallbackResolved,lightweight_left=lwLeft});
         }
-        CheckDocs();
+        CheckDocs(type==2?(IAssemblyDoc)doc:null,saved);
         return doc;
     }
     object Model(D s){if(s.S("op")=="assembly")return Assembly(s);throw new JobError("unsupported_operation",s.S("op"));}

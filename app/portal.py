@@ -9,7 +9,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 VERSION = "1.0.0"
 HELPTEXT = """SwModel v1.0.0   统一脚手架（建模、装配、感知、增量失效、改型）
-  swmodel.cmd asm list [--text 名称]
+  swmodel.cmd asm list [--text 名称] [--compatible-only]
   swmodel.cmd asm summary JOB
   swmodel.cmd asm review JOB [ID] [--scope occurrence|file|config]        模块及外部邻件汇总
   swmodel.cmd asm find JOB 关键词 [--kind assembly] [--parent ID] [--direct]
@@ -28,17 +28,20 @@ HELPTEXT = """SwModel v1.0.0   统一脚手架（建模、装配、感知、增�
   swmodel.cmd asm fits JOB ID [--scope file|config|occurrence] [--other ID] [--band 1] [--order gap|axial]
   swmodel.cmd asm scan JOB [--execute]       整装 SW 静态干涉检测
   swmodel.cmd asm scan-link JOB CLASH_JOB    核验并挂接同一姿态的已测干涉
-  swmodel.cmd asm issues JOB [--kind sketch_failures|mate|mobile|bounds|shapes]
+  swmodel.cmd asm issues JOB [--kind sketch_failures|mate|axial_gap|reference|mobile|bounds|shapes]
+  swmodel.cmd asm refs JOB [FILE | --instance ID] [--direction incoming|outgoing|both] [--record-config CFG]
+      [--state InContext|OutOfContext|Dangling|Broken|Locked|Unknown|review] 按文件查特征外部引用
   swmodel.cmd asm explore JOB --out FILE.html  离线点选、查邻件与复制 AI 查询命令
   swmodel.cmd asm render JOB --out FILE.png [--instance ID] [--highlight ID] [--direction iso] [--mode context] [--around 20]
   swmodel.cmd asm pick JOB X Y [--instance ID] [--highlight ID] [--direction iso] [--mode context] [--around 20]
   点选与出图使用相同参数，原图 1720×1180 左上为 (0,0)。绘图区 x=22..1293，y=100..1093。
   方向 iso / reverse / front / back / top / bottom / left / right。默认 isolated 只看选择，context 加邻件，xray 淡化遮挡物。
   swmodel.cmd asm view JOB --out FILE.png [--instance ID] [--around 40] [--highlight ID]
-  swmodel.cmd asm diff BEFORE AFTER [--show instances|mates|overlaps]
+  swmodel.cmd asm diff BEFORE AFTER [--show instances|mates|references|overlaps]
   swmodel.cmd asm invalidate BEFORE AFTER       增量缓存失效计划
   swmodel.cmd asm verify JOB                 复核源与采集文件
-  swmodel.cmd asm preflight JOB SOURCE_DIR FILE.SLDASM [FILE2.SLDASM ...] [--execute]  按各总装所在目录批量查缺件
+  swmodel.cmd asm preflight-report JOB [FILE.SLDASM] [--kind missing|missing_configuration|ambiguous|indirect|duplicates]  核验预检结果并查看同名候选
+  swmodel.cmd asm preflight JOB SOURCE_DIR FILE.SLDASM [FILE2.SLDASM ...] [--stored-configs] [--execute]  按总装所在目录查缺件，可选只读大型设计审阅查保存的配置
   swmodel.cmd asm capture JOB SOURCE_DIR FILE.SLDASM CONFIG [--execute]
   swmodel.cmd asm capture-incremental JOB BASE_JOB SOURCE_DIR [--rebuild auto|full|none] [--execute]
   swmodel.cmd asm register JOB               登记本版已完成的全量采集
@@ -101,6 +104,8 @@ def main(argv):
         "nearby",
         "pairs",
         "issues",
+        "refs",
+        "preflight-report",
         "diff",
         "clashes",
         "candidates",
@@ -109,6 +114,7 @@ def main(argv):
         p.add_argument("--limit", type=int, default=8)
     if cmd == "list":
         p.add_argument("--text", default="")
+        p.add_argument("--compatible-only", action="store_true")
     if cmd in ("find", "nearby"):
         p.add_argument("--parent", default="root")
     if cmd in ("focus", "impact"):
@@ -169,6 +175,12 @@ def main(argv):
         return api.clash6.register(args.job, args.report)
     elif cmd == "issues":
         p.add_argument("--kind", default="")
+    elif cmd == "refs":
+        p.add_argument("file", nargs="?", default="")
+        p.add_argument("--instance", default="")
+        p.add_argument("--direction", default="both")
+        p.add_argument("--record-config", default="")
+        p.add_argument("--state", default="")
     elif cmd == "pairs":
         p.add_argument("instance", nargs="?", default="")
         p.add_argument("other", nargs="?", default="")
@@ -216,9 +228,14 @@ def main(argv):
         with args.out.open("xb") as f:
             f.write(raw)
         return view.result(png=str(args.out.resolve()), bytes=len(raw))
+    elif cmd == "preflight-report":
+        p.add_argument("file", nargs="?", default="")
+        p.add_argument("--kind", default="")
+        return api.assembly_preflight_report(**vars(p.parse_args(argv[2:])))
     elif cmd == "preflight":
         p.add_argument("source")
         p.add_argument("files", nargs="+")
+        p.add_argument("--stored-configs", action="store_true", help="额外用大型设计审阅打开总装，读取保存的配置")
         p.add_argument("--execute", action="store_true")
         return db.preflight(**vars(p.parse_args(argv[2:])))
     elif cmd == "capture":

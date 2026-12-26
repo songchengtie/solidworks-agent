@@ -83,10 +83,29 @@ public sealed partial class Batch {
             return r;
         }
     }
+    // Suppression can legitimately be unknown in the trace. Do not use a
+    // missing bool as false, or feed null into the strict cached.B reader.
+    internal static bool HasMateCacheEvidence(D row){
+        if(!(row.V("suppressed") is bool)||!(row.V("warning") is bool)||
+           !(row.V("error") is int)||!(row.V("feature_id") is int))return false;
+        var ends=row.Items("entities",true);
+        return ends.Length>=2&&ends.All(e=>!String.IsNullOrEmpty(e.V("component") as string)&&
+            !String.IsNullOrEmpty(e.V("file") as string)&&e.V("config") is string);
+    }
+    // Unchanged bytes cannot establish the geometry of an in-context part.
+    // Missing external reference counts are not evidence of independence.
+    internal static bool IndependentPartRecord(D row){
+        foreach(string key in new[]{"issues","requested","references"})
+            if(row.V(key)==null||row.Arr(key).Length!=0)return false;
+        if(row.V("features")==null)return false;
+        var features=row.Items("features");
+        return features.Length>0&&features.All(x=>x.V("external_count") is int count&&count==0);
+    }
     sealed class IncrementalBase {
         public string Path;
         public readonly Dictionary<string,D> Records=new Dictionary<string,D>(CI);
         public readonly Dictionary<string,string> FileSha=new Dictionary<string,string>(CI);
+        public readonly HashSet<string> ContextParts=new HashSet<string>(CI);
         public readonly Dictionary<string,D> Instances=new Dictionary<string,D>(CI);
         public readonly Dictionary<string,List<D>> MatesByAsm=new Dictionary<string,List<D>>(CI);
         public int ReusedRecords,RereadRecords,ReusedMateAssemblies,RereadMateAssemblies;
@@ -104,7 +123,10 @@ public sealed partial class Batch {
             var b=new IncrementalBase{Path=path};
             foreach(var rec in root.Items("records",true)){
                 string f=rec.S("file"),cfg=rec.S("config",""),sha=rec.S("sha256","");
-                b.Records[f+"|"+cfg+"|"+sha]=rec;
+                if(!rec.B("assembly",false)){
+                    if(IndependentPartRecord(rec))b.Records[f+"|"+cfg+"|"+sha]=rec;
+                    else b.ContextParts.Add(f);
+                }
                 if(!String.IsNullOrEmpty(sha)&&!b.FileSha.ContainsKey(f))b.FileSha[f]=sha;
             }
             var ctx=root.V("context") as D;
@@ -115,7 +137,7 @@ public sealed partial class Batch {
                 int grouped=ctx.I("group_reused_mates",0),partial=ctx.I("partial_reused_mates",0);
                 // Keep independently valid part records, but reread incomplete mate groups.
                 if(scanned<0||measured<0||grouped<0||partial<0||scanned!=measured+partial||
-                    scanned+grouped!=mateRows.Length||ctx.Items("issues",true).Any(x=>
+                    scanned+grouped!=mateRows.Length||!mateRows.All(HasMateCacheEvidence)||ctx.Items("issues",true).Any(x=>
                         x.S("reason","").StartsWith("mate_",StringComparison.Ordinal)))return b;
                 foreach(var m in mateRows){
                     string key=m.S("file")+"|"+m.S("config","");
@@ -183,6 +205,11 @@ public sealed partial class Batch {
             var brief=issues.Take(8).Select(x=>x.S("file")+" → "+x.S("name")+
                 (x.S("code")=="ambiguous_dependency"?"（同名歧义）":"（缺件）"));
             throw new JobError(issues[0].S("code"),"未打开，共 "+issues.Count+" 条引用待处理："+String.Join("、",brief)+"，见 "+label+".json");
+        }
+        if(problems==null){
+            referencesCheckedAt=C.Index;
+            referencesCheckedPath=rootPath;
+            referencesAtOpen=list;
         }
         return list;
     }
@@ -269,7 +296,7 @@ public sealed partial class Batch {
                     // An assembly's own bytes do not cover child geometry or mate errors.
                     if(incBase!=null&&!IsAssembly(d)&&pair.Value.Arr("features",true).Length==0&&!s.B("display")&&
                        incBase.Records.TryGetValue(baseKey,out var cachedRec)&&cachedRec.S("config","")==cfg&&
-                       cachedRec.Arr("requested",true).Length==0&&cachedRec.Arr("issues",true).Length==0){
+                       cachedRec.S("initial_config","")==initial&&CI.Equals(cachedRec.V("owner") as string,owner)){
                         records.Add(TraceFile.FromDict(cachedRec));
                         incBase.ReusedRecords++;
                         continue;
@@ -316,6 +343,7 @@ public sealed partial class Batch {
         int issues=records.Sum(x=>x.issues.Count)+context.issues.Count;
         var incremental=incBase==null?null:new{
             base_trace=incBase.Path,reused_records=incBase.ReusedRecords,reread_records=incBase.RereadRecords,
+            context_parts=incBase.ContextParts.OrderBy(x=>x,CI).ToArray(),
             reused_mate_assemblies=incBase.ReusedMateAssemblies,reread_mate_assemblies=incBase.RereadMateAssemblies};
         var totals=new{loaded=docs.Length,selected=records.Count,traversed=records.Sum(x=>x.traversed),
             features=records.Sum(x=>x.features.Count),dimensions=records.Sum(x=>x.dimensions.Count),

@@ -93,11 +93,12 @@ def scene():
     for name in ("top.SLDASM", "arm.SLDASM", "case.SLDPRT", "b.SLDPRT", "w.SLDPRT"):
         d = dict(file=name, config="A", initial_config="A", assembly=name.endswith("ASM"), sha256="s")
         files.append(dict(d, sketches=1, undefined=0, fixed_relations=0, issues=0, errors=0))
-        feature = dict(name="s", kind="ProfileFeature", id=4)
+        feature = dict(name="s", kind="ProfileFeature", id=4, external_count=0)
         records.append(
             dict(
                 d,
                 features=[feature],
+                references=[],
                 sketches=[dict(feature, fully_defined=True, status=3, suppressed=False, fixed=0)],
                 requested=[],
                 configurations=["A"],
@@ -121,6 +122,216 @@ def view(s=None, digest="a"):
 
 
 class TestAssembly(unittest.TestCase):
+    def test_feature_reference_directions_and_raw_rows(self):
+        data = scene()
+        for record in data["records"]:
+            record["features"][0]["external_count"] = 0
+            record["references"] = []
+        by_file = {r["file"]: r for r in data["records"]}
+        ref = dict(name="Sketch", owner="base<7>", status=4, state="OutOfContext",
+                   model="top.SLDASM", component="b.SLDPRT", entity="edge")
+        by_file["case.SLDPRT"]["references"] = [ref, dict(ref)]
+        by_file["case.SLDPRT"]["features"][0]["external_count"] = 2
+        by_file["b.SLDPRT"]["references"] = [dict(ref, status=3, state="InContext", component="w.SLDPRT")]
+        by_file["b.SLDPRT"]["features"][0]["external_count"] = 1
+        v = view(data)
+        report = v.refs("b.sldprt", direction="incoming", limit=1)
+        self.assertEqual(report["total"], 2)
+        self.assertEqual(report["next_offset"], 1)
+        self.assertEqual(report["reference_coverage"]["incomplete_records"], 0)
+        item = report["rows"][0]
+        self.assertEqual((item["record_file"], item["owner"]), ("case.SLDPRT", "base<7>"))
+        self.assertIsNone(item["referenced_config"])
+        second = v.refs(instance="arm-2/bolt-1", direction="incoming", offset=1)
+        self.assertEqual((second["scope"], second["rows"][0]["reference_index"]), ("file", 2))
+        self.assertEqual(v.refs("b.SLDPRT", direction="outgoing")["rows"][0]["target"], "w.SLDPRT")
+        self.assertEqual(v.refs("b.SLDPRT")["total"], 3)
+        self.assertEqual(v.problems("reference")["total"], 2)
+        self.assertEqual(v.refs(state="review")["total"], 2)
+        self.assertEqual(v.refs(state="Dangling")["total"], 0)
+        self.assertEqual(v.refs(record_config="A")["total"], 3)
+
+    def test_record_config_belongs_to_the_outgoing_document(self):
+        data = scene()
+        for key in ("records", "files"):
+            extra = copy.deepcopy(data[key][2])
+            extra.update(config="B", initial_config="A")
+            data[key].append(extra)
+        data["records"][-1]["features"][0]["external_count"] = 1
+        data["records"][-1]["references"] = [dict(name="s", status=3, state="InContext", component="b.SLDPRT")]
+        data["files"][-1]["configurations"] = ["A", "B", "C"]
+        v = view(data)
+        with self.assertRaisesRegex(ValueError, "未采集该文件"):
+            v.refs("b.SLDPRT", direction="outgoing", record_config="B")
+        inbound = v.refs("b.SLDPRT", direction="incoming", record_config="B")
+        self.assertEqual(inbound["total"], 1)
+        self.assertNotIn("outgoing", inbound["query_coverage"])
+        both = v.refs(instance="arm-1/bolt-1", record_config="B")
+        self.assertEqual(both["query_coverage"]["outgoing"], "not_captured")
+        self.assertEqual(both["rows"][0]["direction"], "incoming")
+        self.assertEqual(v.refs("case.SLDPRT", direction="outgoing", record_config="B")["total"], 1)
+        coverage = v.refs("case.SLDPRT")["query_coverage"]
+        self.assertEqual(coverage["captured_configs"], ["A", "B"])
+        self.assertEqual(coverage["known_unread_configs"], ["C"])
+
+    def test_invalidation_rechecks_unchanged_driven_documents(self):
+        original = scene()
+        record = original["records"][2]
+        record["features"][0]["external_count"] = 1
+        record["references"] = [dict(name="sketch", status=3, state="InContext", component="b.SLDPRT")]
+        after = copy.deepcopy(original)
+        for section in ("files", "records"):
+            after[section][3]["sha256"] = "changed"
+        diff = compare(view(original), view(after, "b"))
+        self.assertEqual(diff["changed_reference_features"], 0)
+        plan = diff["cache_plan"]
+        self.assertEqual(plan["context_parts"], ["case.SLDPRT"])
+        self.assertIn("case-1", plan["dependency_scopes"])
+        self.assertEqual([r["file"] for r in plan["reusable_documents"]], ["w.SLDPRT"])
+        self.assertNotIn("case-1", plan["affected_instances"])
+
+    def test_reference_diff_uses_status_and_multiplicity_but_not_order(self):
+        original = scene()
+        record = original["records"][2]
+        record["features"][0]["external_count"] = 2
+        record["references"] = [dict(name="s", status=3, state="InContext", component=f)
+                                for f in ("b.SLDPRT", "w.SLDPRT")]
+        changed = copy.deepcopy(original)
+        refs = changed["records"][2]["references"]
+        refs.reverse()
+        self.assertEqual(compare(view(original), view(changed))["cache_plan"]["mode"], "reuse_unchanged")
+        refs[0].update(status=5, state="Dangling")
+        diff = compare(view(original), view(changed), "references")
+        self.assertEqual(diff["changed_reference_features"], 1)
+        self.assertEqual(diff["rows"][0]["removed"], 1)
+        self.assertEqual(diff["rows"][0]["added"], 1)
+        self.assertIn("reference_changes", diff["cache_plan"]["reasons"])
+        self.assertIn("shapes", diff["cache_plan"]["invalidated"])
+        refs.append(dict(refs[0]))
+        self.assertEqual(compare(view(original), view(changed), "references")["rows"][0]["added"], 2)
+
+    def test_external_paths_unknown_state_and_missing_coverage(self):
+        data = scene()
+        data["records"][0]["references"] = [
+            dict(name="a", component=r"C:\other\b.SLDPRT", status=5, state="Dangling"),
+            dict(name="b", component="../b.SLDPRT", status=5, state="InContext"),
+            dict(name="c", component="module/b.SLDPRT", status=41),
+        ]
+        v = view(data)
+        report = v.refs()
+        self.assertEqual(report["reference_coverage"]["unscoped_targets"], 2)
+        self.assertGreater(report["reference_coverage"]["incomplete_records"], 0)
+        self.assertNotIn("other", str(report))
+        self.assertEqual(v.refs("b.SLDPRT", direction="incoming")["total"], 0)
+        self.assertEqual(v.refs("module/b.SLDPRT", direction="incoming")["total"], 1)
+        self.assertEqual(v.refs(state="Unknown")["total"], 2)
+        self.assertEqual(v.problems("reference")["total"], 3)
+        self.assertEqual(v.refs(state="Dangling")["total"], 1)
+
+    def test_reference_query_rejects_invalid_filters(self):
+        v = view()
+        for kw in (dict(file="oops"), dict(file="b.SLDPRT", instance="case-1"), dict(direction="outgoing"),
+                   dict(record_config="not-captured"), dict(state="bad"), dict(file="../b.SLDPRT"),
+                   dict(offset=-1), dict(limit=41)):
+            with self.subTest(**kw), self.assertRaises(ValueError):
+                v.refs(**kw)
+        self.assertEqual(v.problems("reference")["total"], 0)
+
+    def test_in_place_owner_datum_binds_once_per_copy_without_a_part_pair(self):
+        sample = scene()
+        m = sample["context"]["mates"][1]
+        m.update(kind="inplace", type=7, in_place_component="wall-1")
+        m["entities"][0].update(entity="feature", feature=dict(name="Side", kind="RefPlane", id=3))
+        v = view(sample)
+        links = [l for l in v.links.values() if l.source["kind"] == "inplace"]
+        self.assertEqual(len(links), 2)
+        self.assertNotEqual(links[0].scope, links[1].scope)
+        for link in links:
+            result = v.mate(link.id)
+            self.assertTrue(result["mate"]["active"])
+            self.assertEqual(len(link.nodes), 1)
+            self.assertIn(link.id, v.anchors)
+            self.assertEqual([e["role"] for e in result["entities"]], ["owner_reference", "instance"])
+            self.assertEqual(result["mate"]["owner_references"], [{"position": 0, "feature": "Side"}])
+            part = next(iter(link.nodes))
+            interface = next(r for r in v.impact(part, scope="occurrence")["rows"] if r["id"] == link.id)
+            self.assertEqual(interface["outside"], [])
+            self.assertEqual(interface["owner_references"], result["mate"]["owner_references"])
+            self.assertEqual(result["measured"]["in_place_component"], "wall-1")
+            self.assertNotIn("alignment", result["measured"])
+        m["entities"][0]["config"] = "wrong"
+        altered = view(sample)
+        self.assertTrue(all(not l.active for l in altered.links.values() if l.source["kind"] == "inplace"))
+        self.assertEqual(altered.counts["invalid_links"], 2)
+
+    def test_unread_mates_are_global_and_do_not_turn_into_invalid_links(self):
+        sample = scene()
+        sample["context"]["issues"] = [
+            dict(scope="arm.SLDASM/one", reason="mate_unavailable", detail="MateInPlace"),
+            dict(scope="top.SLDASM/two", reason="mate_read", detail="unknown"),
+            dict(scope="case-1", reason="unrelated", detail="other"),
+        ]
+        v = view(sample)
+        i = v.paths["case-1"]
+        for result in [v.summary(), v.focus(i), v.impact(i), review(v), review(v, i), v.problems("mate")]:
+            cov = result["mate_coverage"]
+            self.assertEqual(cov["scope"], "assembly")
+            self.assertEqual(cov["indexed_definitions"], 3)
+            self.assertEqual(cov["indexed_occurrences"], 5)
+            self.assertEqual(cov["reported_gaps"], {"mate_unavailable": 1, "mate_read": 1})
+            self.assertIn("limits", cov)
+        self.assertEqual(v.counts["invalid_links"], 0)
+        self.assertEqual(v.impact(i)["excluded_mates"], 0)
+        self.assertEqual(v.problems("mate")["rows"], [])
+
+    def test_axial_signal_is_visible_on_an_active_link_without_claiming_an_error(self):
+        sample = scene()
+        sample["context"]["mates"][2].update(kind="concentric", axial={
+            "engagement": "cannot_reach_selected_bore", "solid_gap_mm": 4.25})
+        v = view(sample)
+        i = v.paths["case-1"]
+        self.assertEqual(review(v)["mate_coverage"]["axial_gap_occurrences"], 1)
+        self.assertEqual(v.summary()["mate_coverage"]["reported_gaps"], {})
+        for row in [v.focus(i)["direct_mates"]["rows"][0], v.impact(i)["rows"][0]]:
+            self.assertTrue(row["active"])
+            self.assertEqual(row["error"], 0)
+            self.assertEqual(row["solid_gap_mm"], 4.25)
+        sample["context"]["mates"][2]["axial"] = {"engagement": "unknown", "solid_gap_mm": 0}
+        v = view(sample)
+        row = v.impact(i)["rows"][0]
+        self.assertEqual(row["axial_engagement"], "unknown")
+        self.assertNotIn("solid_gap_mm", row)
+        self.assertEqual(v.mate_coverage["axial_gap_occurrences"], 0)
+        del sample["context"]["mates"][2]["axial"]
+        v = view(sample)
+        row = v.impact(i)["rows"][0]
+        self.assertEqual(row["axial_engagement"], "not_evaluated")
+        self.assertEqual(v.mate(row["id"])["mate_coverage"], v.mate_coverage)
+        self.assertNotIn("solid_gap_mm", row)
+
+    def test_zero_axial_hints_still_show_unknown_and_unread_occurrences(self):
+        sample = scene()
+        mates = sample["context"]["mates"]
+        mates[0].update(kind="concentric", axial=None)
+        mates[2].update(kind="concentric", axial={"engagement": "unknown", "solid_gap_mm": 0})
+        v = view(sample)
+        expected = dict(concentric=3, cannot_reach_selected_bore=0, unknown=1, not_evaluated=2)
+        for result in [v.summary(), review(v), v.focus(v.paths["case-1"]), v.problems("axial_gap")]:
+            coverage = result["mate_coverage"]
+            self.assertEqual(coverage["axial_gap_occurrences"], 0)
+            self.assertEqual(coverage["axial_coverage"], dict(all=expected, active=expected))
+            self.assertIn("零提示", coverage["axial_note"])
+        mates[0].update(suppressed=True, axial={"engagement": "cannot_reach_selected_bore", "solid_gap_mm": 3})
+        v = view(sample)
+        coverage = v.mate_coverage
+        self.assertEqual(coverage["axial_gap_occurrences"], 2)
+        self.assertEqual(coverage["axial_coverage"]["all"],
+                         dict(concentric=3, cannot_reach_selected_bore=2, unknown=1, not_evaluated=0))
+        self.assertEqual(coverage["axial_coverage"]["active"],
+                         dict(concentric=1, cannot_reach_selected_bore=0, unknown=1, not_evaluated=0))
+        self.assertEqual([r["active"] for r in v.problems("axial_gap")["rows"]], [False, False])
+        self.assertEqual(view().mate_coverage["axial_coverage"]["all"]["concentric"], 0)
+
     def test_mate_reuse_counts_distinguish_skipped_groups_from_scanned_rows(self):
         for scanned, measured, group, partial, gap in [
             (0, 0, 3, 0, False), (3, 1, 0, 2, False), (2, 1, 1, 1, False),

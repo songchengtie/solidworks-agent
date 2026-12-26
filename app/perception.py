@@ -5,6 +5,7 @@ import math
 
 from atlas import ROOT, Atlas, ensure, normal, page
 from policy import STATUS
+import references6
 import spatial as geo
 
 WARNING = "只读采集快照，当前源文件需另核。组件可动性另审，草图必须完全定义。"
@@ -63,6 +64,8 @@ class View(Atlas):
             config=self.config,
             at=self.meta["at"],
             counts=self.counts,
+            mate_coverage=self.mate_coverage,
+            reference_coverage=self.reference_coverage,
             root_box_mm=self.root.box,
             bounds_gap=self.root.gap,
             geometry=GEOMETRY,
@@ -71,7 +74,7 @@ class View(Atlas):
             shapes=shape6.status(self),
             pair_evidence=dict(pairs=len(self.pairs), reports=len(self.pair_jobs)),
             whole_assembly_scan=self.scan,
-            next="find 用关键词和父项缩小范围。focus 看单个安装位置。impact 查同文件的其它位置与外部配合。",
+            next="find 搜索，focus 看安装位置，impact 查同文件的其它位置与外部配合，refs 查草图和特征外部引用。",
         )
 
     def find(self, text="", parent=ROOT, kind="all", direct=False, offset=0, limit=8):
@@ -175,6 +178,7 @@ class View(Atlas):
             ancestors=[self.nodes[j].short() for j in self.chain(i)[:-1]],
             occurrence_counts=dict(same_config=len(same), all_configs=len(self.by_file[node.doc[0]])),
             direct_mates=section,
+            mate_coverage=self.mate_coverage,
             active_neighbours=len(self.graph.get(i, {})),
             measured_pair_count=len(known),
             measured_sample=known[:3],
@@ -213,6 +217,7 @@ class View(Atlas):
             ends.append(val)
         return self.result(
             mate=m.summary(),
+            mate_coverage=self.mate_coverage,
             owner=owner.summary(),
             entities=ends,
             coordinates="root_mm"
@@ -222,6 +227,7 @@ class View(Atlas):
                 k: source[k]
                 for k in (
                     "feature_id",
+                    "in_place_component",
                     "alignment",
                     "lock_rotation",
                     "limit",
@@ -302,12 +308,14 @@ class View(Atlas):
             interfaces=len(interfaces),
             external_occurrences=len(exterior),
             excluded_mates=len(suspect),
+            mate_coverage=self.mate_coverage,
+            reference_coverage=self.reference_coverage,
             show=show,
             **result,
             measured_overlap_pairs=sum(bool(covered.intersection(p)) for p in self.detected)
             if self.scan
             else None,
-            limits="包含子树。spatial 为外部包围盒相交候选及已测交叠，缺测不按零计算。影响范围需再查运动和外部引用。",
+            limits="包含子树。spatial 为外部包围盒相交候选及已测交叠，缺测不按零计算。另用 refs 查文件外部引用，运动需另核。",
         )
 
     def path(self, source, target, offset=0, limit=12):
@@ -435,6 +443,14 @@ class View(Atlas):
             **section,
         )
 
+    def refs(self, file="", instance="", direction="both", state="", record_config="", offset=0, limit=8):
+        file, rows, coverage = references6.select(self, file, instance, direction, state, record_config)
+        return self.result(file=file, scope="file" if file else "assembly", direction=direction,
+                           state=state, record_config=record_config, query_coverage=coverage,
+                           selected_by_state=dict(Counter(r["state"] for r in rows)),
+                           reference_coverage=self.reference_coverage, limits=references6.RULE,
+                           **page(rows, offset, limit))
+
     def problems(self, kind="", offset=0, limit=8):
         rows = [i for i in self.issues if not kind or i["kind"] == kind]
         if kind == "mobile":
@@ -451,6 +467,7 @@ class View(Atlas):
                 "bounds",
                 "body_extent",
                 "axial_gap",
+                "reference",
                 "coverage_gaps",
                 "feature",
                 "context",
@@ -467,6 +484,8 @@ class View(Atlas):
         return self.result(
             kind=kind,
             counts=self.counts["issues"],
+            mate_coverage=self.mate_coverage,
+            reference_coverage=self.reference_coverage,
             mobility_review=self.counts["mobility_review"],
             rule=self.audit["assembly_rule"],
             **page(rows, offset, limit),

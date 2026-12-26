@@ -11,7 +11,7 @@ sys.path.insert(0, str(HERE))
 import native as n
 import model
 import assembly
-from snapshot import ensure
+from snapshot import ensure, settings_restored
 from swplan import Job, query
 
 from examples import VERSION
@@ -71,10 +71,7 @@ def read_job(job, meta, trace, inputs):
         raise
     ensure(
         st["session"]["exit"] == "clean"
-        and st["session"]["options_before"] == st["session"]["options_after"]
-        and st["session"]["addin"]["before"]
-        == st["session"]["addin"]["restored"]
-        == st["session"]["addin"]["after_exit"]
+        and settings_restored(st["session"])
         and st["session"]["doc_count"] == 0
         and st["session"]["frame_restored"]
         and st["session"]["cwd_restored"]

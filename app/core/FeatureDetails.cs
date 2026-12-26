@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using SolidWorks.Interop.sldworks;
@@ -27,14 +28,32 @@ public sealed partial class Batch {
         object[] items=Values(parents?f.GetParents():f.GetChildren());
         if(items.Length!=count||items.Any(x=>!(x is IFeature)))
             throw new InvalidOperationException("引用数量不一致 "+items.Length+"/"+count);
-        return items.Cast<IFeature>().Select(FeatureRef).Cast<object>().ToArray();
+        var refs=items.Cast<IFeature>().Select(FeatureRef);
+        // GetChildren enumerates dependencies, not the UI feature order. Its
+        // order can change between identical opens. Keep duplicate edges.
+        if(!parents&&items.Length>1)refs=refs.OrderBy(x=>(int)x["id"])
+            .ThenBy(x=>(string)x["kind"],StringComparer.Ordinal)
+            .ThenBy(x=>(string)x["name"],StringComparer.Ordinal);
+        return refs.Cast<object>().ToArray();
     }
     static bool? Suppressed(IFeature f){
         var values=Values(f.IsSuppressed2(1,null));
         if(values.Length==1&&values[0] is bool b)return b;
         return null;
     }
-    static void FeatureExternal(TraceFile r,IFeature f,D row){
+    // Only local paths have a portable identity. Keep the complete relative
+    // path, and never coerce an outside reference to a matching leaf name.
+    internal static object ReferencePath(object value,string work){
+        if(!(value is string path)||String.IsNullOrEmpty(path))return value;
+        try{
+            if(!Path.IsPathRooted(path)||!UnderDir(path,work))return path;
+            var root=Path.GetFullPath(work).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
+            return Path.GetFullPath(path).Substring(root.Length+1).Replace('\\','/');
+        }catch(Exception e)when(e is ArgumentException||e is NotSupportedException||e is PathTooLongException){
+            return path;
+        }
+    }
+    void FeatureExternal(TraceFile r,IFeature f,D row){
         int n=f.ListExternalFileReferencesCount();
         if(n<0)throw new InvalidOperationException("无法确认特征外部引用数");
         if(n==0){row["external_count"]=0;return;}
@@ -44,8 +63,8 @@ public sealed partial class Batch {
         if(cols.Any(x=>x.Length!=n))throw new InvalidOperationException("外部引用字段不完整 "+n);
         for(int i=0;i<n;i++){
             int st=Convert.ToInt32(cols[4][i]);
-            r.references.Add(new D{{"name",f.Name},{"scope","feature"},{"model",cols[0][i]},
-              {"component",cols[1][i]},{"feature",cols[2][i]},{"data_type",cols[3][i]},{"status",st},
+            r.references.Add(new D{{"name",f.Name},{"scope","feature"},{"model",ReferencePath(cols[0][i],C.Work)},
+              {"component",ReferencePath(cols[1][i],C.Work)},{"feature",cols[2][i]},{"data_type",cols[3][i]},{"status",st},
               {"state",EnumLabel(typeof(swExternalReferenceStatus_e),st,"swExternalReference")},
               {"entity",cols[5][i]},{"owner",cols[6][i]},{"config_option",opt},{"referenced_config",cfg}});
         }
@@ -74,6 +93,28 @@ public sealed partial class Batch {
             kind=EnumLabel(typeof(swConstraintType_e),g.Key,"swConstraintType_"),count=g.Count()}).ToArray();
         data["relation_count"]=types.Length;
     }
+    internal static bool ConfirmTurns(double raw,double turns,double height,double pitch,int definedBy,bool variable){
+        if(variable||definedBy<0||definedBy>2||!(raw>0&&turns>0&&height>0&&pitch>0)||
+           Double.IsInfinity(raw)||Double.IsInfinity(turns)||
+           Double.IsInfinity(height*1000)||Double.IsInfinity(pitch*1000))return false;
+        return Math.Abs(raw-turns)<=1e-9*Math.Max(1,raw)&&
+               Math.Abs(height/pitch-turns)<=1e-8*Math.Max(1,turns);
+    }
+    static void ReadTurns(IFeature feature,D dim,double raw){
+        if(dim.I("param_type")!=-1||dim.I("display_type")!=(int)swDimensionType_e.swScalarDimension||
+           !(dim.V("owner") is D owner)||owner.S("kind")!="Helix"||owner.I("id")!=feature.GetID())return;
+        if(!(feature.GetDefinition() is IHelixFeatureData helix))return;
+        int mode=helix.DefinedBy;
+        bool variable=helix.VariablePitch;
+        if(variable)return;
+        double turns=helix.Revolution,height=helix.Height,pitch=helix.Pitch;
+        if(!ConfirmTurns(raw,turns,height,pitch,mode,variable))return;
+        dim["unit"]="rev";
+        dim["value"]=Math.Round(raw,9);
+        dim["helix"]=new{turns,height_mm=height*1000,pitch_mm=pitch*1000,
+            defined_by=EnumLabel(typeof(swHelixDefinedBy_e),mode,"swHelixDefinedBy"),
+            derived=mode==(int)swHelixDefinedBy_e.swHelixDefinedByHeightAndPitch};
+    }
     static void DisplayDimensions(TraceFile r,IFeature f,D row,Dictionary<string,D> seen){
         var keys=new HashSet<string>(CI);
         int n=0;
@@ -97,7 +138,10 @@ public sealed partial class Batch {
                 Observe(r,name,"dimension_owner",()=>dim["owner"]=FeatureRef(d.GetFeatureOwner()));
                 Observe(r,name,"dimension_read_only",()=>dim["read_only"]=d.ReadOnly);
                 Observe(r,name,"linked",()=>dim["linked"]=dd.IsLinked);
-                if(unit=="unknown")r.Issue(name,"unknown_unit","原始数值保留，未换算");
+                if(unit=="unknown"){
+                    Observe(r,name,"helix_definition",()=>ReadTurns(f,dim,raw));
+                    if(dim.S("unit")=="unknown")r.Issue(name,"unknown_unit","原始数值保留，未换算");
+                }
                 seen[full]=dim;r.dimensions.Add(dim);
             }
             var displays=(List<string>)dim["shown_by"];
