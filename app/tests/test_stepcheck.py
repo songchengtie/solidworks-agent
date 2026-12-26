@@ -79,6 +79,30 @@ class StepTests(unittest.TestCase):
         self.assertEqual(r["status"], "review")
         self.assertIsNone(r["volume_agrees"])
 
+    def test_free_faces_include_closed_open_and_loose_faces(self):
+        info = stepcheck.shell_topology(15, [(True, 6), (False, 3), (False, 5)])
+        self.assertEqual(info["closed_shells"], 1)
+        self.assertEqual(info["open_shells"], 2)
+        self.assertEqual(info["closed_shell_faces"], 6)
+        self.assertEqual(info["open_shell_faces"], 8)
+        self.assertEqual(info["faces_without_shell"], 1)
+        self.assertEqual(stepcheck.shell_topology(3, [])["faces_without_shell"], 3)
+        self.assertIsNone(
+            stepcheck.shell_topology(4, [(True, 6)])["faces_without_shell"]
+        )
+
+    def test_closed_shell_does_not_supply_a_solid_or_volume(self):
+        row = dict(
+            leaf(None, ("no_solid", "faces_outside_solids")),
+            shell_topology=stepcheck.shell_topology(6, [(True, 6)]),
+        )
+        result = stepcheck.summarize([row], 100, 0)
+        self.assertEqual(result["review"][0]["shell_topology"]["closed_shells"], 1)
+        self.assertEqual(result["status"], "review")
+        self.assertEqual(result["solids"], 0)
+        self.assertIsNone(result["measured_solid_mm3"])
+        self.assertIsNone(result["volume_agrees"])
+
     def test_partial_and_missing_solids(self):
         open_face = leaf(None, ["no_solid", "open_shell"])
         result = stepcheck.summarize([leaf(), open_face], 30, 0)

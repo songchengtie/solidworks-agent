@@ -30,6 +30,22 @@ def _entities(shape, kind, avoid=None):
         it.Next()
 
 
+def shell_topology(free, counts):
+    """Count only shells outside solids. A closed shell can also be a cavity."""
+    closed = sum(is_closed for is_closed, _ in counts)
+    closed_faces = sum(n for is_closed, n in counts if is_closed)
+    open_faces = sum(n for is_closed, n in counts if not is_closed)
+    loose = free - closed_faces - open_faces
+    return dict(
+        closed_shells=closed,
+        open_shells=len(counts) - closed,
+        closed_shell_faces=closed_faces,
+        open_shell_faces=open_faces,
+        faces_without_shell=loose if loose >= 0 else None,
+        scope="free_faces 包括实体外开壳、闭壳上的面和未归入壳的面。闭壳不计作实体或实料体积。",
+    )
+
+
 def _measure(shape):
     from OCP.TopAbs import TopAbs_SOLID, TopAbs_FACE, TopAbs_SHELL
     from OCP.BRep import BRep_Tool
@@ -40,7 +56,12 @@ def _measure(shape):
     valid = BRepCheck_Analyzer(shape).IsValid()
     free = sum(1 for _ in _entities(shape, TopAbs_FACE, TopAbs_SOLID))
     shells = list(_entities(shape, TopAbs_SHELL, TopAbs_SOLID))
-    opened = sum(not BRep_Tool.IsClosed_s(s) for s in shells)
+    shell_counts = [
+        (bool(BRep_Tool.IsClosed_s(s)), sum(1 for _ in _entities(s, TopAbs_FACE)))
+        for s in shells
+    ]
+    topology = shell_topology(free, shell_counts) if shells or free else None
+    opened = topology["open_shells"] if topology else 0
     # A single adaptive quadrature setting can move a small curved part
     # across the acceptance boundary. Keep both estimates, never average.
     volumes = []
@@ -73,6 +94,7 @@ def _measure(shape):
         free_faces=free,
         free_shells=len(shells),
         open_shells=opened,
+        **({"shell_topology": topology} if topology is not None else {}),
         valid_shape=valid,
         issues=issues,
         measured_mm3=math.fsum(volumes) if volumes and None not in volumes else None,
@@ -297,7 +319,7 @@ def compare_bom(rows, bom):
         ),
         review_occurrences=flagged,
         missing_rows=len(missing),
-        scope="按 STEP 定义名精确匹配 BOM 文件主名或主名_配置，忽略大小写。歧义、缺名或数量差需复核。装配切除等因素可能造成体积差。未核位置及各组件的完整几何。",
+        scope="按 STEP 定义名精确匹配 BOM 文件主名或主名_配置，仅忽略 ASCII 字母大小写。歧义、缺名或数量差需复核。装配切除等因素可能造成体积差。未核位置及各组件的完整几何。",
     )
     return compared, summary, missing
 

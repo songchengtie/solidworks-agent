@@ -248,6 +248,7 @@ $model = 'C:\CAD\Robot\Robot.SLDASM'
 可选的安装位对照使用 `swmodel.cmd step-check EXPORT_JOB --snapshot ASM_JOB` 或 MCP `step_check(job=EXPORT_JOB, snapshot=ASM_JOB)`。需要带 BOM 和装配内记录的顶层 STEP，以及同一批输入文件、总装、配置和采集器的已登记装配快照。复核两份封存记录和输入摘要，不启动 SolidWorks。当前源文件是否变化请另用 `asm verify ASM_JOB` 核对。
 
 - 看 `placement` 的 `native_instances`、`step_occurrences`、`matched_occurrences`。按文件和配置分组，逐层累乘 STEP 引用变换。原点距离不超过 0.0001 mm，方向矩阵九项差值的欧氏范数不超过 0.000001，两边都只有一个候选时，才核对该安装位的装配内体积。体积不参与配对。位姿缺失、引用歧义和重合安装位保留待核。
+- 对有曲面的输出，`free_faces` 会把实体外开壳和闭壳上的面也计入。查看 `shell_topology` 分开统计开壳、闭壳和未归入壳的面。闭壳本身不计为实体，壳体积分不能用于补算实料。
 - 名称对照仅忽略英文字母 A 至 Z 的大小写。其他字符按原拼写核对，包括文件名和配置名，以免把两个文件合成一个。
 - `occurrence_review.affected` 是按 STEP 安装位去重的待核数，`geometry`、`bom` 和 `placement` 的原因可能重叠，不能相加。未核的类别为空。形状问题看 `geometry_by_issue`。另看 `placement.frame_status` 和 `placement.matched_volume_status`，分别回答安装位是否全部配对，以及已匹配位置的体积是否可确认。即便 `snapshot_position` 为零，仍可能有开壳、无实体或安装位体积待核。
 - 原生安装位未配对时看 `review` 里的 `snapshot_position`。STEP 侧的问题归到各自的 `step_occurrence`，其中 `placement.instance` 指向可确定的原生实例。两侧都有待核行时，不能把行数相加当作丢失的零件数。组内体积排序相符时，仍可能发现两个安装位的体积互换。
