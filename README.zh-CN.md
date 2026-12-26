@@ -2,7 +2,7 @@
 
 [项目首页](README.md) · [下载 v1.2.0](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.2.0) · [English](README.en.md) · [报告问题](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md)
 
-这里用一套叫 `Robot.SLDASM` 的总装演示。第一次使用可以先跑[首页的轴套案例](README.md)，只需要 Python 3.12。要操作自己的模型，按下面的步骤准备环境。
+这里用一套叫 `Robot.SLDASM` 的总装演示。第一次使用可以先跑[首页的隔垫试装案例](README.md)，只需要 Python 3.12。要操作自己的模型，按下面的步骤准备环境。
 
 ## 安装和检查
 
@@ -90,6 +90,28 @@ $partId = Read-Host "输入上表中的实例 id"
 .\swmodel.cmd asm diff robot01 robot02 --show mates
 .\swmodel.cmd asm diff robot01 robot02 --show overlaps
 ```
+
+## 逐项排查尺寸
+
+[首页的隔垫案例](README.md)里，厚度和横孔直径一起改。想在样本里对照三个方案，可以先在解压目录运行下面两行。
+
+```powershell
+$trials = .\swmodel.cmd examples --text "隔垫" | ConvertFrom-Json
+$trials.rows | Format-Table sample, moved, mate_error_count, added_pairs, indirect_pairs
+```
+
+`moved` 统计移动过的实例，`added_pairs` 统计新增的干涉对。`indirect_pairs` 特别值得看，它表示出现新增或增大干涉的两个零件都没有被直接改尺寸。
+
+**用自己的零件做对照**时，`adapt` 需要本机已经试改并记录过的驱动尺寸。先用 `.\swmodel.cmd recipes` 找到已学过的零件，`.\swmodel.cmd describe` 后面接对应的 `learn-…` 编号，核对参数名、单位和来源。`asm capture` 的任务号和演示数据里的 `make-…` 号都不能代替这个编号。
+
+下面的示例适用于已有 `length` 和 `cross_bore` 两个驱动参数的记录。第一条命令读入编号，第二条预览计划。在确认参数正确后，给第二条命令末尾加 `--execute` 才会在隔离副本中执行。
+
+```powershell
+$recipe = Read-Host "输入本机的 learn 编号"
+.\swmodel.cmd adapt $recipe length=10.4 cross_bore=6.2 --interference --diagnose
+```
+
+`--interference` 检查原装和试装姿态下的静态干涉。`--diagnose` 遇到问题时，逐项恢复原值，保留其余改动再做对照。对照记录中，`restore` 表示本次恢复的尺寸，`back_to_mm` 是恢复值。若 `comparison_complete` 为 `false`，可以先看已测到的变化，再查未能对齐的零件对。
 
 ## 接入 MCP
 

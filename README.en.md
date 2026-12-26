@@ -2,7 +2,11 @@
 
 [中文首页](README.md) · [Download for Windows](https://github.com/songchengtie/solidworks-agent/releases/latest) · [Report a bug](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md) · [Changelog](CHANGELOG.md)
 
-Built by ROBOCO’s mechanical team lead, **SolidWorks Agent** is a command-line toolkit for SOLIDWORKS 2024. Use it to build native parts, check assemblies for interference and export drawings. Its read-only MCP server lets an AI assistant look up components, mates and measured results in a local assembly snapshot.
+Built by a **ROBOCON mechanical team lead**, SolidWorks Agent is an automation engine for professional mechanical engineers working in SOLIDWORKS 2024. It gives AI assistants the tools to modify native parts, fit them back into a copy of a large assembly and trace new interference to a specific dimension.
+
+Our ROBOCON robot has **1,840 component instances and 3,994 mate occurrences**. Once the assembly index was loaded, looking up other uses of a mounting pad took a median of 1.71 ms across 25 local queries. In a separate three-run comparison, moving the vehicle inspection into the SOLIDWORKS process brought the median time down from 342 seconds with our old Python scripts to 115 seconds. [See the timing breakdown](docs/assembly-performance.zh-CN.md).
+
+A spacer test shows why we built the comparison tools. We increased its thickness from 10 to 10.4 mm and opened a cross hole from 6 to 6.2 mm. The gear moved 0.4 mm into a locknut. Restoring the hole diameter left the interference in place. Restoring just the thickness cleared it. The [test records](app/data/隔垫对照.json) include both trials.
 
 ## Try a real interference case
 

@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "如果你在论文、项目或评测中使用了 SolidWorks Agent，欢迎引用对应版本。"
 title: "SolidWorks Agent"
 abstract: >-
-  适用于 Windows x64 和 SOLIDWORKS 2024 的 CAD 自动化脚手架。
+  面向专业机械工程师的 SOLIDWORKS 2024 自动化引擎，重点支持大型装配体改型、试装与干涉对比。
   通过命令行和 JSON 清单生成参数化零件、采集装配关系、检查静态干涉，导出工程图与加工文件。
   本地 MCP 服务器为 AI 助手提供装配快照的只读查询。
 version: "1.2.0"
@@ -20,7 +20,8 @@ keywords:
   - MCP server
   - ROBOCON
   - 参数化建模
-  - 装配体
+  - 大型装配体
+  - 装配体改型
   - 干涉检查
   - 工程图
   - BOM
