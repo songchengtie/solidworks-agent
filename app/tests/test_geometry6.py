@@ -155,6 +155,65 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual(result["additional_jobs"], ["test2", "test3"])
         self.assertEqual(view.pair_jobs, [r["job"] for r in rows])
 
+    def combine(self, sample):
+        import pairs6
+        key = ("A", "B")
+        view = SimpleNamespace(meta={"job": "src"}, seed="trace", pairs={}, pair_jobs=[])
+        rows = [dict(row, job=f"obs{i}", a="A", b="B") for i, row in enumerate(sample)]
+        with (patch.object(db, "evidence_link", return_value=Mock()),
+              patch.object(db, "unjson", side_effect=[
+                  dict(job=r["job"], state_sha="hash", trace_sha="trace") for r in rows
+              ]),
+              patch.object(pairs6, "check_report", side_effect=[{key: r} for r in rows])):
+            for r in rows:
+                pairs6.attach(view, r["job"], "hash", {}, "test")
+        self.assertEqual(view.pair_jobs, [r["job"] for r in rows])
+        return view.pairs[key]
+
+    def test_chained_drift_does_not_depend_on_load_order(self):
+        from itertools import permutations
+        import pairs6
+        import spatial
+        # Adjacent readings agree, but the two extremes do not.
+        for sample in (
+            [dict(status="separated", distance_mm=1 + t * spatial.TOL, overlap_mm3=0.0)
+             for t in (0, .75, 1.5)],
+            [dict(status="overlap", distance_mm=0.0, overlap_mm3=10 + t * 1e-5)
+             for t in (0, .75, 1.5)],
+            [dict(status="unknown", distance_mm=None, reasons=["volume_disagreement"],
+                  failed_check=dict(reason="volume_disagreement", boolean_status=0, interference=True,
+                                    interference_sum_mm3=2.0, boolean_sum_mm3=1 + t * 1e-6))
+             for t in (0, .75, 1.5)],
+            [dict(status="unknown", distance_mm=None, reasons=["distance_contradicts_overlap"],
+                  conflicting_observations=dict(closest_mm=1 + t * spatial.TOL,
+                                                intersection_sum_mm3=1, boolean_sum_mm3=1))
+             for t in (0, .75, 1.5)],
+        ):
+            self.assertTrue(pairs6.equivalent(sample[0], sample[1]))
+            self.assertTrue(pairs6.equivalent(sample[1], sample[2]))
+            self.assertFalse(pairs6.equivalent(sample[0], sample[2]))
+            for order in permutations(sample):
+                result = self.combine(order)
+                self.assertEqual(result.get("reasons"), ["conflicting_pair_reports"])
+                a, b = result["reports"]
+                self.assertFalse(pairs6.equivalent(a, b))
+                self.assertEqual(result["other_job"], a["job"])
+                self.assertEqual(result["job"], b["job"])
+            result = self.combine(sample[:2] * 3)
+            self.assertEqual(result["status"], sample[0]["status"])
+            self.assertNotIn("reports", result)
+            self.assertEqual(result["job"], "obs5")
+
+    def test_two_sided_drift_around_first_measurement(self):
+        import spatial
+        # Comparing to just the first or just the last reading both miss this.
+        sample = [dict(status="separated", overlap_mm3=0.0, distance_mm=2 + t * spatial.TOL)
+                  for t in (0, -.75, 0, .75, .1)]
+        result = self.combine(sample)
+        self.assertEqual(result.get("reasons"), ["conflicting_pair_reports"])
+        self.assertEqual([item["job"] for item in result["reports"]], ["obs1", "obs3"])
+        self.assertEqual(result["additional_jobs"], ["obs4"])
+
     def test_unknowns_with_different_contradictory_observations(self):
         import pairs6
 

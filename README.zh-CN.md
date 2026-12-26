@@ -193,6 +193,8 @@ $partId = Read-Host "输入上表中的实例 id"
 - 读取时用 `asm verify JOB` 核对源文件、配置、位姿与记录。联合采集全部校验后在 `SWASM_HOME/collections/JOB.json` 写入一份登记。保留同一工位的原生任务和索引，勿单独移动登记文件。更换版本前先保留环境，以便复核历史任务。
 - 局部实测的 `overlap_mm3` 与整装 `whole_scan` 分开。出现 `positive_but_conflicting_volume` 时，两种检测均报交叠，体积尚有分歧。此时 `whole_scan.overlap_mm3` 为空。整装 `not_reported` 仅指没有该对的整装记录。局部 `unknown` 或整装 `review` 请检查原因。所有结果只对应当前静态姿态。
 
+同一快照内重复测量同一对组件时，按字段保留最小值和最大值的原始记录。即使相邻两次都在容差内，累积漂移超差也会给出 `conflicting_pair_reports`。`reports` 列出两次确有矛盾的测量，`additional_jobs` 保留发现冲突后载入的任务号。
+
 局部求交无法定性时，`failed_check` 列出失败的实体组合序号（从 0 开始）、布尔操作返回码和可读的原始体积。空值表示未取得实体体积。代码 547 指本次求交返回非流形错误，原始零件是否有缺陷仍需单独核对。用 `asm pairs JOB ID OTHER` 查看该项和整装记录。
 
 ## 逐项排查尺寸

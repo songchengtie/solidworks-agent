@@ -203,6 +203,46 @@ def check_report(v, key, expected, inputs, sw):
     return out
 
 
+def _readings(row):
+    for section, names in (
+        (None, ("distance_mm", "overlap_mm3")),
+        ("conflicting_observations", ("closest_mm", "intersection_sum_mm3", "boolean_sum_mm3")),
+        ("failed_check", ("interference_sum_mm3", "boolean_sum_mm3")),
+    ):
+        data = row if section is None else row.get(section, {})
+        for name in names:
+            value = data.get(name)
+            if value is not None:
+                yield (section, name), value
+
+
+def _check_range(v, key, old, item):
+    """Tolerance is not transitive. Keep actual low/high witnesses per scalar."""
+    if not equivalent(old, item):
+        return old
+    if not hasattr(v, "_pair_bounds"):
+        v._pair_bounds = {}
+    bounds = v._pair_bounds.setdefault(key, {})
+    if not bounds:
+        for field, value in _readings(old):
+            bounds[field] = ((value, old), (value, old))
+    # Discrete fields already agree. For each nonnegative reading the valid
+    # interval is contiguous. Only an expanding range can create a new conflict.
+    for field, value in _readings(item):
+        point = (value, item)
+        low, high = bounds.get(field, (point, point))
+        if value < low[0]:
+            if not equivalent(high[1], item):
+                return high[1]
+            low = point
+        if value > high[0]:
+            if not equivalent(low[1], item):
+                return low[1]
+            high = point
+        bounds[field] = low, high
+    return None
+
+
 def attach(v, key, expected, inputs, sw):
     reg = db.unjson(db.evidence_link(v.meta["job"], "pairs", key).read_bytes())
     ensure(reg == dict(job=key, state_sha=expected, trace_sha=v.seed), "配对记录变更")
@@ -214,15 +254,16 @@ def attach(v, key, expected, inputs, sw):
             # for A/B/A, losing the evidence that made the pair uncertain.
             old.setdefault("additional_jobs", []).append(key)
             continue
-        if old is not None and not equivalent(old, item):
+        conflict = _check_range(v, k, old, item) if old is not None else None
+        if conflict is not None:
             item = dict(
                 a=k[0],
                 b=k[1],
                 status="unknown",
                 reasons=["conflicting_pair_reports"],
                 job=key,
-                other_job=old["job"],
-                reports=[old, item],
+                other_job=conflict["job"],
+                reports=[conflict, item],
             )
         v.pairs[k] = item
     v.pair_jobs.append(key)
