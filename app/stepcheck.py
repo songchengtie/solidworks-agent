@@ -1,6 +1,6 @@
 """Read back a STEP produced by a sealed, read-only export. Does not launch CAD."""
 
-from collections import deque
+from collections import Counter, deque
 import io
 import json
 import math
@@ -167,7 +167,7 @@ def sensitive(primary, refined, reference):
 
 def compare_bom(rows, bom):
     """Match exact file stems or stem_configuration, never guess by volume."""
-    from collections import Counter, defaultdict
+    from collections import defaultdict
 
     if bom is None:
         return rows, None, []
@@ -301,7 +301,7 @@ def _review_rows(rows):
             seen.add(key)
             yield dict(kind="bom_group", bom=detail, issues=[], bom_issues=flags)
         else:
-            yield row
+            yield dict(row, kind="step_occurrence")
 
 
 def compare_input(scope, occurrences, solids):
@@ -440,7 +440,13 @@ def compare_installed(rows, scope):
                     part_mm3=part,
                     min_installed_mm3=min(volumes) if complete else None,
                     max_installed_mm3=max(volumes) if complete else None,
-                    max_abs_delta_mm3=high,
+                    max_abs_delta_mm3=high,  # Backward-compatible STEP vs installed.
+                    max_abs_step_vs_installed_mm3=high,
+                    max_abs_installed_vs_part_mm3=(
+                        max(abs(v - part) for v in volumes)
+                        if complete and known(part) and not scope["unread"]
+                        else None
+                    ),
                 )
             )
     summary = dict(
@@ -452,7 +458,7 @@ def compare_installed(rows, scope):
         differing_from_part_groups=different,
         volume_disagreement_groups=disagreements,
         unknown_groups=unknown,
-        scope="按文件和配置分组，组内将两侧体积从小到大比较。可区分装配内几何和独立零件的差异，不推断实例对应或安装位置。",
+        scope="按文件和配置分组。max_abs_delta_mm3 为 STEP 与原生装配内体积各自排序后的最大绝对差。max_abs_installed_vs_part_mm3 比较原生装配内与独立零件。均不推断实例对应或安装位置。",
     )
     return summary, problems
 
@@ -467,6 +473,14 @@ def summarize(rows, reference, warnings, limit=8, offset=0, bom=None, step_input
     # long BOM can push the relevant native warning onto a much later page.
     groups.sort(key=lambda g: "assembly_differs_from_part" not in g["issues"])
     flagged = details + groups + list(_review_rows(rows)) + missing
+    counts = Counter(r["kind"] for r in flagged)
+    kinds = (
+        "native_input",
+        "installed_group",
+        "step_occurrence",
+        "bom_group",
+        "bom_only",
+    )
     usable = [r["measured_mm3"] for r in rows if r["measured_mm3"] is not None]
     measured = math.fsum(usable) if usable else None
     second = [
@@ -509,6 +523,7 @@ def summarize(rows, reference, warnings, limit=8, offset=0, bom=None, step_input
         native_input=native,
         installed=installed,
         review_count=len(flagged),
+        review_by_kind={kind: counts[kind] for kind in kinds},
         offset=offset,
         next_offset=offset + limit if offset + limit < len(flagged) else None,
         review=flagged[offset : offset + limit],
@@ -630,6 +645,6 @@ def check(job, step, file, limit=8, offset=0):
         export_warnings=link["warnings"],
         cad_release="not_assessed",
         source_checked_now=False,
-        scope="只读工位导出的 STEP。按安装次数累加可计实体体积。两档积分若改变容差判定或彼此超差，保留待核。游离面及开壳需复核。不能据此确认装配完整性、配合、草图或下游可用性。",
+        scope="只读工位导出的 STEP。按安装次数累加可计实体体积。两档积分若改变容差判定或彼此超差，保留待核。review_count 是各类明细总行数，按 review_by_kind 区分组与安装位。游离面及开壳需复核。不能据此确认装配完整性、配合、草图或下游可用性。",
         **result,
     )

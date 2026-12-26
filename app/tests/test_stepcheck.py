@@ -288,6 +288,73 @@ class StepTests(unittest.TestCase):
         self.assertEqual(flag["native_input"]["issues"], ["component_review"])
         self.assertEqual(flag["status"], "review")
 
+    def test_review_kinds_do_not_count_groups_as_occurrences(self):
+        part = dict(file="link.sldprt", config="A", volume_mm3=25, count=2)
+        extra = dict(file="extra.sldprt", config="B", volume_mm3=3, count=1)
+        short = dict(file="short.sldprt", config="A", volume_mm3=1, count=2)
+        bom = dict(unique_parts=3, part_instances=5, items=[part, extra, short])
+        rows = [dict(leaf(v), name="link") for v in (21, 20)] + [
+            dict(leaf(1), name="short")
+        ]
+        scope = dict(
+            inspected_parts=5,
+            solid_bodies=5,
+            sheet_bodies=0,
+            hidden_parts=1,
+            suppressed=0,
+            unread=0,
+            review=[dict(hidden=True)],
+            installed=[dict(part, volume_mm3=v) for v in (20, 21)]
+            + [extra, short, short],
+        )
+        expected = dict(
+            native_input=1,
+            installed_group=3,
+            step_occurrence=2,
+            bom_group=1,
+            bom_only=1,
+        )
+        got = []
+        for offset in (0, 3, 6, 9):
+            result = stepcheck.summarize(rows, 42, 0, 3, offset, bom, scope)
+            self.assertEqual(result["review_by_kind"], expected)
+            self.assertEqual(result["review_count"], sum(expected.values()))
+            self.assertEqual(result["next_offset"], offset + 3 if offset < 6 else None)
+            got.extend(r["kind"] for r in result["review"])
+        self.assertEqual(got, [k for k, n in expected.items() for _ in range(n)])
+        clean = stepcheck.summarize([leaf(3)], 3, 0)
+        self.assertEqual(clean["review_by_kind"], dict.fromkeys(expected, 0))
+
+    def test_volume_deltas_name_their_comparison(self):
+        part = dict(file="spring.sldprt", config="A", volume_mm3=12, count=2)
+        bom = dict(unique_parts=1, part_instances=2, items=[part])
+        rows = [dict(leaf(v), name="spring") for v in (10, 9)]
+
+        def first(values):
+            scope = dict(
+                inspected_parts=2,
+                solid_bodies=2,
+                sheet_bodies=0,
+                hidden_parts=0,
+                suppressed=0,
+                unread=0,
+                review=[],
+                installed=[dict(part, volume_mm3=v) for v in values],
+            )
+            return stepcheck.summarize(rows, 19, 0, bom=bom, step_input=scope)[
+                "review"
+            ][0]
+
+        for native, step_delta, part_delta in (
+            ([9, 10], 0, 3),
+            ([8, 11], 1, 4),
+            ([None, 11], None, None),
+        ):
+            row = first(native)
+            self.assertEqual(row["max_abs_delta_mm3"], step_delta)
+            self.assertEqual(row["max_abs_step_vs_installed_mm3"], step_delta)
+            self.assertEqual(row["max_abs_installed_vs_part_mm3"], part_delta)
+
     def test_installed_volumes_are_not_the_standalone_bom(self):
         part = dict(file="link.sldprt", config="A", volume_mm3=25, count=2)
         bom = dict(unique_parts=1, part_instances=2, items=[part])
