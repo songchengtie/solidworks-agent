@@ -2,7 +2,7 @@
 
 [项目首页](README.md) · [下载 v1.2.0](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.2.0) · [English](README.en.md) · [报告问题](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md)
 
-这里用一套叫 `Robot.SLDASM` 的总装演示。第一次使用可以先跑[首页的隔垫试装案例](README.md)，只需要 Python 3.12。要操作自己的模型，按下面的步骤准备环境。
+这里用一套叫 `Robot.SLDASM` 的总装演示。没开 SolidWorks 也可以先跑[首页折叠区里的随包干涉记录](README.md#3-分钟上手)，只需要 Python 3.12。要操作自己的模型，按下面的步骤准备环境。
 
 ## 安装和检查
 
@@ -93,7 +93,11 @@ $partId = Read-Host "输入上表中的实例 id"
 
 ## 逐项排查尺寸
 
-[首页的隔垫案例](README.md)里，厚度和横孔直径一起改。想在样本里对照三个方案，可以先在解压目录运行下面两行。
+首页提到的两个真实案例都能直接用随包数据翻出来。先看齿轮油泵轴套外径 `Ø20 → Ø20.4 mm`：配合错误为 `0`，四处装位却全部和齿轮支座新增了干涉。
+
+![轴套 1、2 和支座 1 干涉，轴套 3、4 和支座 2 干涉。配合错误为 0，新增干涉 4 对。](docs/bushing.svg)
+
+再看国赛隔垫案例里厚度和横孔直径一起改的情况。想在样本里对照三个方案，可以先在解压目录运行下面两行。
 
 ```powershell
 $trials = .\swmodel.cmd examples --text "隔垫" | ConvertFrom-Json
