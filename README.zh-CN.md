@@ -34,6 +34,15 @@ if ($check.lock_state -eq 'absent') {
 
 </details>
 
+## 一次检查多套装配的缺件
+```powershell
+.\swmodel.cmd asm preflight refs01 'C:\CAD' 'A\Robot.SLDASM' 'B\Robot.SLDASM' --execute
+```
+
+省略 `--execute` 只看计划。执行时启动一次 SolidWorks，读取已存的引用，不打开模型。每套总装只在它所在的目录及子目录查件，适合像示例这样分目录存放的独立项目。总装共用上级目录里的零件时，这种检查会把它列为缺件。可改用以整个项目为源的 `asm capture` 核对。
+
+查看 `rows[].issues` 里的缺件或同名歧义。`blocked` 是存在这类问题的总装数。即使为 0，也还要打开模型检查配置、虚拟件、重建和配合。普通采集遇到缺件时，任务目录下的 `dependency-issues-N.json` 保存该步骤的完整诊断。
+
 ## 查装配关系
 
 把总装和引用件放在同一个项目目录下，可以保留子目录。例如，总装文件是 `C:\CAD\Robot\Robot.SLDASM`，要读的配置名是 `默认`。按实际情况改这三个参数，英文模板的配置可能叫 `Default`。

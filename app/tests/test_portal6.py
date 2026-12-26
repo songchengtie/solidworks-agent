@@ -10,6 +10,23 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class PortalTests(unittest.TestCase):
+    def test_tampered_baseline_rejected_before_unchanged_fast_path(self):
+        import tempfile
+        sys.path.insert(0, str(ROOT))
+        import records6
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "trace-1.json").write_bytes(b"modified")
+            st = {"record_hashes": {"trace-1.json": "0" * 64}}
+            spec = {"steps": [{"file": "A.SLDASM", "config": "Default"}]}
+            with patch.object(records6, "pointer", return_value=(st, folder, "")), \
+                    patch.object(records6, "sealed"), \
+                    patch.object(records6.snap, "load", side_effect=[spec, {}]), \
+                    patch.object(records6, "submit") as submit:
+                with self.assertRaisesRegex(ValueError, "trace-1.json"):
+                    records6.capture_incremental("inc", "baseline", folder, execute=True)
+                submit.assert_not_called()
+
     def test_invalidate_without_scan_report_returns_zero_overlap_changes(self):
         sys.path.insert(0, str(ROOT))
         import server6
@@ -27,6 +44,7 @@ class PortalTests(unittest.TestCase):
         ):
             result = server6.assembly_invalidate("before", "after")
         self.assertEqual(result["overlap_changes"], 0)
+        self.assertFalse(result["overlap_comparison"]["both_measured"])
         self.assertEqual(result["cache_plan"]["mode"], "reuse_unchanged")
 
     def test_capture_gate_allows_idle_existing_sw_process(self):

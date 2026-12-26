@@ -263,7 +263,7 @@ public sealed partial class Batch {
             cases.Add(new{name,summary,moved,before_rebuild=dragged,residual});
         }
         string tag="turn-"+(C.Index+1);
-        C.Save(tag,new{file,config=Active(doc),baseline=before,cases});
+        C.SaveArtifact(tag,new{file,config=Active(doc),baseline=before,cases});
         return new{file,config=Active(doc),cases=cases.Count,missed,recovered,baseline_warnings=before.errors.Length,
             report=tag+".json",saved=false,restored=true,cad_release="not_evaluated"};
     }

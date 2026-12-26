@@ -19,6 +19,7 @@ def mate_signature(v, link):
             e.get("entity"),
             e.get("surface"),
             (e.get("feature") or {}).get("name"),
+            tuple(e.get("segment_id") or ()),
             e.get("inner"),
             round(e["diameter_mm"], 6) if e.get("diameter_mm") is not None else None,
         )
@@ -33,6 +34,10 @@ def mate_signature(v, link):
         m.get("lock_rotation"),
         m.get("alignment"),
         m.get("distance_mm"),
+        m.get("limit"),
+        m.get("numerator"),
+        m.get("denominator"),
+        m.get("reverse"),
         entities,
     )
 

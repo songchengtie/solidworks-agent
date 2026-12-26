@@ -10,15 +10,19 @@ using static SwJob.Util;
 namespace SwJob {
 public sealed partial class Plan {
     static void TracePlan(D s,HashSet<string> files){
-        s.Only("op file config targets all_loaded diagnostic display mates rebuild base_trace");
+        s.Only("op file config targets all_loaded diagnostic display mates rebuild base_trace base_trace_sha256");
         RequireDoc(s,files);s.S("config","");s.B("diagnostic");s.B("display");
         string rb=s.S("rebuild","full");Check(rb=="full"||rb=="auto"||rb=="none","bad_rebuild",rb);
         bool assembly=CI.Equals(Path.GetExtension(s.S("file")),".sldasm");
         bool all=s.B("all_loaded");
+        if(s.ContainsKey("base_trace_sha256"))
+            Check(s.ContainsKey("base_trace"),"bad_base_trace","指定摘要时必须提供 base_trace");
         if(s.ContainsKey("base_trace")){
             string bt=s.S("base_trace");
             Check(assembly&&all&&Path.IsPathRooted(bt)&&bt.EndsWith(".json",StringComparison.OrdinalIgnoreCase)&&File.Exists(bt),
                 "bad_base_trace","base_trace 必须是已存在的完整装配体 trace JSON 绝对路径");
+            if(s.ContainsKey("base_trace_sha256"))
+                Check(CI.Equals(FileHash(bt),s.S("base_trace_sha256")),"bad_base_trace","基线 trace 摘要变化");
         }
         Check(assembly||(!s.B("mates")&&!all),"bad_scope","mates 和 all_loaded 需要装配根文档");
         s.B("mates");
@@ -86,9 +90,16 @@ public sealed partial class Batch {
         public readonly Dictionary<string,D> Instances=new Dictionary<string,D>(CI);
         public readonly Dictionary<string,List<D>> MatesByAsm=new Dictionary<string,List<D>>(CI);
         public int ReusedRecords,RereadRecords,ReusedMateAssemblies,RereadMateAssemblies;
-        public static IncrementalBase Load(string path){
+        public static IncrementalBase Load(D step,string activeConfig){
+            string path=step.S("base_trace","");
             if(String.IsNullOrWhiteSpace(path))return null;
-            var root=Read(path);
+            var raw=File.ReadAllBytes(path);
+            if(step.ContainsKey("base_trace_sha256"))
+                Check(CI.Equals(Sha(raw),step.S("base_trace_sha256")),"bad_base_trace","执行前基线 trace 摘要变化");
+            var root=Parse(Utf.GetString(raw).TrimStart('\uFEFF'));
+            Check(CI.Equals(RelPath(root.S("file")),RelPath(step.S("file")))&&root.S("config")==activeConfig
+                  &&root.Obj("scopes").B("all_loaded")&&root.Obj("scopes").B("full_mates"),
+                  "bad_base_trace","增量基线需要同一总装、配置与完整配合");
             var b=new IncrementalBase{Path=path};
             foreach(var rec in root.Items("records",true)){
                 string f=rec.S("file"),cfg=rec.S("config",""),sha=rec.S("sha256","");
@@ -113,11 +124,15 @@ public sealed partial class Batch {
     }
     // Read stored references without asking Windows or SW to search other directories.
     // Names that look embedded are only candidates. CheckDocs verifies actual ancestry.
-    List<D> StoredReferences(string root){
+    List<D> StoredReferences(string root,List<D> problems=null){
         var list=new List<D>();
         var seen=new HashSet<string>(CI);
         string workRoot=Path.GetFullPath(C.Work).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)+Path.DirectorySeparatorChar;
         string rootPath=C.FileOf(root);
+        // Preflight may include unrelated datasets with identical file names.
+        // Scope each root exactly as if its directory were submitted alone.
+        string scope=problems==null?null:Path.GetDirectoryName(rootPath);
+        var issues=problems??new List<D>();
         string rootRel=UnderDir(rootPath,C.Work)?RelPath(Path.GetFullPath(rootPath).Substring(workRoot.Length)):RelPath(root);
         var q=new Queue<string>();q.Enqueue(rootRel);
         while(q.Count>0){
@@ -130,16 +145,26 @@ public sealed partial class Batch {
             for(int i=0;i<refs.Length;i+=2){
                 string path=refs[i+1],name=Base(Path.GetFileName(path));
                 bool embedded=path.IndexOf(@"\VC~~\",StringComparison.OrdinalIgnoreCase)>=0&&name.Contains("^");
-                string found=C.TryFindInWork(name,path);
+                string found=C.FindInScope(name,path,scope,out bool ambiguous);
                 bool available=found!=null;
-                Check(embedded||available,"missing_dependency",file+" → "+name+"，副本缺少引用，未打开");
-                Check(!origins.TryGetValue(name,out var other)||CI.Equals(other,path),"ambiguous_dependency",name);
+                bool conflict=origins.TryGetValue(name,out var other)&&!CI.Equals(other,path);
+                if(conflict||(!embedded&&!available)){
+                    string code=conflict||ambiguous?"ambiguous_dependency":"missing_dependency";
+                    issues.Add(new D{{"file",file},{"name",name},{"code",code}});
+                }
                 origins[name]=path;
                 string foundRel=available&&UnderDir(found,C.Work)?RelPath(Path.GetFullPath(found).Substring(workRoot.Length)):name;
                 list.Add(new D{{"file",file},{"name",name},{"stored_path",path},{"in_batch",available},
                     {"embedded_candidate",embedded},{"work_rel",available?foundRel:null}});
                 if(available&&!embedded&&new[]{".sldasm",".sldprt"}.Contains(Path.GetExtension(name),CI))q.Enqueue(foundRel);
             }
+        }
+        if(problems==null&&issues.Count>0){
+            string label="dependency-issues-"+(C.Index+1);
+            C.Save(label,new{root,issues});
+            var brief=issues.Take(8).Select(x=>x.S("file")+" → "+x.S("name")+
+                (x.S("code")=="ambiguous_dependency"?"（同名歧义）":"（缺件）"));
+            throw new JobError(issues[0].S("code"),"未打开，共 "+issues.Count+" 条引用待处理："+String.Join("、",brief)+"，见 "+label+".json");
         }
         return list;
     }
@@ -166,7 +191,7 @@ public sealed partial class Batch {
         long open_ms=t.ElapsedMilliseconds-refs_ms;
         C.Report("trace.rebuild",file);
         bool rebuilt=EnsureRebuild(root,s.S("rebuild","full"),wasRebuilt);
-        if(rebuilt)cachedReadRebuilt=true;
+        if(rebuilt&&s.S("rebuild","full")=="full")cachedReadRebuilt=true;
         long rebuild_ms=t.ElapsedMilliseconds-open_ms-refs_ms;
         C.Report("trace.rebuild.return",new{rebuilt,rebuild_ms});
         Check(rebuilt||diagnostic,"rebuild_failed",file+" 可用 diagnostic=true 只读定位，结果不能放行");
@@ -188,7 +213,7 @@ public sealed partial class Batch {
         }
         var hashes=new Dictionary<string,string>(CI);
         var fileHashes=new Dictionary<string,string>(CI);
-        var incBase=IncrementalBase.Load(s.S("base_trace",""));
+        var incBase=IncrementalBase.Load(s,Active(root));
         var records=new List<TraceFile>();
         bool switched=false;
         foreach(var pair in selection){
@@ -211,8 +236,10 @@ public sealed partial class Batch {
             try{
                 foreach(var cfg in wanted){
                     string baseKey=name+"|"+cfg+"|"+sha;
-                    if(incBase!=null&&pair.Value.Arr("features",true).Length==0&&!s.B("display")&&
-                       incBase.Records.TryGetValue(baseKey,out var cachedRec)){
+                    // An assembly's own bytes do not cover child geometry or mate errors.
+                    if(incBase!=null&&!IsAssembly(d)&&pair.Value.Arr("features",true).Length==0&&!s.B("display")&&
+                       incBase.Records.TryGetValue(baseKey,out var cachedRec)&&cachedRec.S("config","")==cfg&&
+                       cachedRec.Arr("requested",true).Length==0&&cachedRec.Arr("issues",true).Length==0){
                         records.Add(TraceFile.FromDict(cachedRec));
                         incBase.ReusedRecords++;
                         continue;

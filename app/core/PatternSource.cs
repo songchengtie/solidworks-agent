@@ -127,12 +127,12 @@ public sealed partial class Batch {
             CompareRecipe(root,recipe,actual,mapping);
             var test=PatternTest(root,s,actual,rebuilt,fits);
             if(save)SaveModel(root,s);
-            C.Save(tag,new{file,config=Active(root),action,recipe,baseline,mapping,actual,rebuilt,test,
+            C.SaveArtifact(tag,new{file,config=Active(root),action,recipe,baseline,mapping,actual,rebuilt,test,
                 origin=s.S("origin"),sha256=s.S("sha256"),saved=save,cad_release="not_assessed"});
             return new{file,config=Active(root),action,report=tag+".json",fits=fits.Count,saved=save,patterns=2,
                 components=rebuilt.components.Count,mates=rebuilt.mate_names.Length,restored=true};
         }
-        C.Save(tag,new{file,config=Active(root),action,recipe,baseline});
+        C.SaveArtifact(tag,new{file,config=Active(root),action,recipe,baseline});
         return new{file,config=Active(root),action,report=tag+".json",fits=pairs.Count,saved=false};
     }
 }

@@ -112,7 +112,7 @@ public sealed partial class Batch {
             doc=null;tree=null;Close();
         }
         string tag="stock-"+(C.Index+1);
-        C.Save(tag,new{items=results});
+        C.SaveArtifact(tag,new{items=results});
         return new{stock=results.Count,report=tag+".json",verified="sha256_config_geometry",procurement="unverified"};
     }
     object[] VerifyReuse(IModelDoc2 doc,D step,Dictionary<string,string> keys,Dictionary<string,IComponent2> components){

@@ -121,6 +121,38 @@ def view(s=None, digest="a"):
 
 
 class TestAssembly(unittest.TestCase):
+    def test_changed_root_is_not_reusable_with_unchanged_children(self):
+        data = scene()
+        for section in ("files", "records"):
+            data[section][0]["sha256"] = "changed"
+        result = compare(view(), view(data, "b"))
+        self.assertEqual(result["changed_instances"], 0)
+        plan = result["cache_plan"]
+        self.assertEqual(plan["mode"], "invalidate_affected")
+        self.assertEqual(plan["affected_documents"], [{"file": "top.SLDASM", "config": "A"}])
+        self.assertEqual(plan["dependency_scopes"], ["root"])
+        self.assertIn("clashes", plan["invalidated"])
+
+    def test_mate_ratio_and_reverse_are_evidence(self):
+        first = scene()
+        first["context"]["mates"][-1].update(kind="gear", numerator=3, denominator=4, reverse=False)
+        for key, value in (("numerator", 5), ("denominator", 6), ("reverse", True)):
+            second = copy.deepcopy(first)
+            second["context"]["mates"][-1][key] = value
+            result = compare(view(first), view(second, "b"), show="mates")
+            self.assertEqual(result["changed_mates"], 1, key)
+            self.assertEqual(result["cache_plan"]["dependency_scopes"], ["root"])
+            self.assertIn({"file": "top.SLDASM", "config": "A"}, result["cache_plan"]["affected_documents"])
+
+    def test_changed_member_invalidates_owning_assemblies(self):
+        data = scene()
+        for section in ("files", "records"):
+            data[section][3]["sha256"] = "revision2"
+        plan = compare(view(), view(data, "b"))["cache_plan"]
+        self.assertEqual({d["file"] for d in plan["affected_documents"]},
+                         {"arm.SLDASM", "b.SLDPRT", "top.SLDASM"})
+        self.assertEqual({d["file"] for d in plan["reusable_documents"]}, {"case.SLDPRT", "w.SLDPRT"})
+
     def test_repeat_and_datum(self):
         v = view()
         self.assertEqual(v.counts["mate_occurrences"], 5)

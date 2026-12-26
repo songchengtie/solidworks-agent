@@ -25,7 +25,7 @@ class FakeView:
 
     def chain(self, ident):
         result = []
-        while ident:
+        while ident and ident != "root":
             result.append(ident)
             ident = self.nodes[ident].parent
         return list(reversed(result))
@@ -93,6 +93,16 @@ class IncrementalPlanTests(unittest.TestCase):
             {"changes": 1, "excluded_keys": 0},
             [{"pair": ("模块/垫", "模块/螺钉"), "change": "increased"}],
         )
+        self.assertEqual(result["invalidated"], ["clashes"])
+
+    def test_excluded_overlaps_do_not_grant_reuse(self):
+        result = invalidation_plan(self.before, self.after, [], [], {"excluded_keys": 1}, [])
+        self.assertEqual(result["invalidated"], ["clashes"])
+        self.assertEqual(result["mode"], "invalidate_affected")
+
+    def test_incomplete_overlap_scan_is_not_equivalence(self):
+        result = invalidation_plan(self.before, self.after, [], [],
+                                   {"both_measured": True, "comparable_all": False}, [])
         self.assertEqual(result["invalidated"], ["clashes"])
 
 

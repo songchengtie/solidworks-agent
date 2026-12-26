@@ -54,10 +54,14 @@ public sealed partial class Plan {
             switch(op){
                 case "empty":step.Only("op");break;
                 case "dependencies":
-                    step.Only("op files repeat expected_refs");
+                    step.Only("op files repeat expected_refs preflight");
                     Check(step.I("repeat",1)>=1&&step.I("repeat",1)<=5,"repeat","1..5");
                     string[] names=Strings(step.Arr("files"));
-                    Check(names.Length>0 && names.All(m=>known.Contains(Base(m)) && m.EndsWith(".SLDASM",StringComparison.OrdinalIgnoreCase)),"missing_file","files 必须是输入目录的装配文件名");
+                    Check(names.Length>0 && names.All(m=>known.Contains(RelPath(m)) && m.EndsWith(".SLDASM",StringComparison.OrdinalIgnoreCase)),"missing_file","files 必须是输入目录内装配文件的相对路径");
+                    if(step.B("preflight")){
+                        Check(!step.ContainsKey("repeat")&&!step.ContainsKey("expected_refs"),"bad_scope","递归预检不使用直接引用计数或 repeat");
+                        Check(names.Select(RelPath).Distinct(CI).Count()==names.Length,"duplicate_target","装配预检路径重复");
+                    }
                     break;
                 case "reassemble":RestorePlan(step,known);break;
                 case "build_part":BuildPlan(step,known,p.Files);break;
@@ -148,26 +152,31 @@ public sealed class RunContext {
         if(workByBase!=null)return;
         workByBase=new Dictionary<string,List<string>>(CI);
         if(!Directory.Exists(Work))return;
-        string workRoot=Path.GetFullPath(Work).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)+Path.DirectorySeparatorChar;
         foreach(var f in Models(Work)){
             string name=Path.GetFileName(f);
             if(!workByBase.TryGetValue(name,out var list))workByBase[name]=list=new List<string>();
             list.Add(f);
         }
-        _ = workRoot;
     }
-    public string TryFindInWork(string nameOrRel,string storedHint=null){
+    public string TryFindInWork(string nameOrRel,string storedHint=null,string scope=null){
+        return FindInScope(nameOrRel,storedHint,scope,out _);
+    }
+    public string FindInScope(string nameOrRel,string storedHint,string scope,out bool ambiguous){
+        ambiguous=false;
         if(String.IsNullOrWhiteSpace(nameOrRel))return null;
         string rel=RelPath(nameOrRel);
-        string direct=Path.Combine(Work,rel.Replace('/',Path.DirectorySeparatorChar));
+        string folder=scope??Work;
+        Check(Same(folder,Work)||UnderDir(folder,Work),"unsafe_name","引用范围超出工作副本");
+        string direct=Path.Combine(folder,rel.Replace('/',Path.DirectorySeparatorChar));
         if(File.Exists(direct))return direct;
         if(!rel.Contains("/")){
             EnsureWorkIndex();
             if(workByBase.TryGetValue(rel,out var list)){
-                var alive=list.Where(File.Exists).ToArray();
+                var alive=list.Where(f=>(scope==null||UnderDir(f,folder))&&File.Exists(f)).ToArray();
                 if(alive.Length==1)return alive[0];
+                ambiguous=alive.Length>1;
                 if(alive.Length>1&&!String.IsNullOrWhiteSpace(storedHint)){
-                    string workRoot=Path.GetFullPath(Work).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)+Path.DirectorySeparatorChar;
+                    string workRoot=Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)+Path.DirectorySeparatorChar;
                     string hintNorm="/"+storedHint.Replace('\\','/').TrimStart('/');
                     int bestLen=-1;
                     var best=new List<string>();
@@ -178,7 +187,7 @@ public sealed class RunContext {
                             else if(candRel.Length==bestLen)best.Add(cand);
                         }
                     }
-                    if(best.Count==1)return best[0];
+                    if(best.Count==1){ambiguous=false;return best[0];}
                 }
             }
         }

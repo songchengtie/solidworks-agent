@@ -198,7 +198,7 @@ public sealed partial class Batch {
             totals["dependencies"]=deps.Count;
         }
         string tag="inspect-"+(C.Index+1);
-        C.Save(tag,new{file=root,tree,deep,initially_loaded=loaded,totals,dependencies=deps,records,instances});
+        C.SaveArtifact(tag,new{file=root,tree,deep,initially_loaded=loaded,totals,dependencies=deps,records,instances});
         if(tree&&strict){
             foreach(var k in new[]{"undefined","fixed","feature_errors","mate_errors"})
                 Check(totals.I(k)==0,"inspect_failed",root+" "+k+"="+totals[k]+"，见 "+tag+".json");

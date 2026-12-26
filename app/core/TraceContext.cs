@@ -209,41 +209,19 @@ public sealed partial class Batch {
         for(int i=0;i<va.Length;i++)if(Math.Abs(va[i]-vb[i])>1e-6)return false;
         return true;
     }
-    static bool CanReuseAssemblyMates(IModelDoc2 asmDoc,IModelDoc2 root,IncrementalBase incBase,
-                                      Dictionary<string,string> fileHashes,List<D> instances){
-        if(incBase==null)return false;
-        string file=Leaf(asmDoc),cfg=Active(asmDoc),key=file+"|"+cfg;
-        if(!incBase.MatesByAsm.ContainsKey(key))return false;
-        if(!fileHashes.TryGetValue(file,out var curSha)||!incBase.FileSha.TryGetValue(file,out var oldSha)||!CI.Equals(curSha,oldSha))return false;
-        bool isRoot=Same(asmDoc.GetPathName(),root.GetPathName());
-        var changedFiles=new HashSet<string>(CI);
-        foreach(var kv in fileHashes)if(!incBase.FileSha.TryGetValue(kv.Key,out var os)||!CI.Equals(os,kv.Value))changedFiles.Add(kv.Key);
-        if(isRoot){
-            if(changedFiles.Count>0)return false;
-            if(instances.Count!=incBase.Instances.Count)return false;
-            foreach(var row in instances){
-                if(!incBase.Instances.TryGetValue(row.S("name"),out var old))return false;
-                if(!CI.Equals(row.S("file"),old.S("file"))||row.S("config","")!=old.S("config","")||
-                   row.I("suppression",-1)!=old.I("suppression",-1)||!SamePose(row.V("pose"),old.V("pose")))return false;
-            }
-            return true;
+    // A changed leaf can be referenced by a mate in any parent assembly.
+    // Build both local and full component names once, without rescanning
+    // every instance for each subassembly or assuming unique leaf names.
+    static void MarkDirtyPath(string name,HashSet<string> dirty){
+        for(int start=0;start<name.Length;){
+            string relative=name.Substring(start);
+            dirty.Add(relative);
+            for(int i=relative.IndexOf('/');i>=0;i=relative.IndexOf('/',i+1))
+                dirty.Add(relative.Substring(0,i));
+            int slash=name.IndexOf('/',start);
+            if(slash<0)break;
+            start=slash+1;
         }
-        // For a subassembly, check every instance whose parent matches this subassembly file (and its direct children).
-        var subInstNames=new HashSet<string>(instances.Where(r=>CI.Equals(r.S("file"),file)&&r.S("config","")==cfg).Select(r=>r.S("name")),CI);
-        if(subInstNames.Count==0)return false;
-        foreach(var row in instances){
-            string parent=row.V("parent") as string;
-            if(parent==null||!subInstNames.Contains(parent))continue;
-            if(changedFiles.Contains(row.S("file")))return false;
-            if(!incBase.Instances.TryGetValue(row.S("name"),out var old))return false;
-            if(!CI.Equals(row.S("file"),old.S("file"))||row.S("config","")!=old.S("config","")||
-               row.I("suppression",-1)!=old.I("suppression",-1)||!SamePose(row.V("pose"),old.V("pose")))return false;
-        }
-        foreach(var old in incBase.Instances.Values){
-            string parent=old.V("parent") as string;
-            if(parent!=null&&subInstNames.Contains(parent)&&!instances.Any(r=>CI.Equals(r.S("name"),old.S("name"))))return false;
-        }
-        return true;
     }
     void ReadContext(IModelDoc2 root,IModelDoc2[] docs,D step,List<TraceFile> files,TraceContext context,
                      IncrementalBase incBase=null,Dictionary<string,string> fileHashes=null){
@@ -278,6 +256,8 @@ public sealed partial class Batch {
         var targets=step.Items("targets",true).Where(x=>x.B("impact")).ToArray();
         var affected=ImpactedAssemblies(root,targets,context);
         HashSet<string> dirtyComponents=null;
+        var groups=new HashSet<string>(CI);
+        var dirtyGroups=new HashSet<string>(CI);
         if(incBase!=null&&fileHashes!=null){
             var changedFiles=new HashSet<string>(CI);
             foreach(var kv in fileHashes)if(!incBase.FileSha.TryGetValue(kv.Key,out var os)||!CI.Equals(os,kv.Value))changedFiles.Add(kv.Key);
@@ -287,26 +267,34 @@ public sealed partial class Batch {
                 if(changedFiles.Contains(row.S("file"))||!incBase.Instances.TryGetValue(n,out var old)||
                    !CI.Equals(row.S("file"),old.S("file"))||row.S("config","")!=old.S("config","")||
                    row.I("suppression",-1)!=old.I("suppression",-1)||!SamePose(row.V("pose"),old.V("pose"))){
-                    dirtyComponents.Add(n);
-                    // Also mark short leaf name for subassembly-local MateEntity component names
-                    int slash=n.LastIndexOf('/');
-                    if(slash>=0)dirtyComponents.Add(n.Substring(slash+1));
+                    MarkDirtyPath(n,dirtyComponents);
                 }
             }
             foreach(var old in incBase.Instances.Values){
                 string n=old.S("name");
-                if(!names.Contains(n)){
-                    dirtyComponents.Add(n);
-                    int slash=n.LastIndexOf('/');
-                    if(slash>=0)dirtyComponents.Add(n.Substring(slash+1));
-                }
+                if(!names.Contains(n))MarkDirtyPath(n,dirtyComponents);
+            }
+            string rootKey=Leaf(root)+"|"+Active(root);
+            groups.Add(rootKey);
+            if(dirtyComponents.Count>0||changedFiles.Count>0)dirtyGroups.Add(rootKey);
+            foreach(var row in context.instances){
+                string key=row.S("file")+"|"+row.S("config","");
+                groups.Add(key);
+                if(dirtyComponents.Contains(row.S("name")))dirtyGroups.Add(key);
             }
         }
         foreach(var a in docs.Where(IsAssembly)){
             string file=Leaf(a);
             if(step.B("mates")||affected.ContainsKey(file)){
-                if(step.B("mates")&&incBase!=null&&fileHashes!=null&&CanReuseAssemblyMates(a,root,incBase,fileHashes,context.instances)){
-                    var reused=incBase.MatesByAsm[file+"|"+Active(a)];
+                string mkey=file+"|"+Active(a);
+                // An edited mate can retain its ID, endpoints and pose (e.g. gear ratio).
+                // Never reuse a mate if its owning document changed.
+                List<D> oldMates=null;
+                bool sameOwner=step.B("mates")&&incBase!=null&&fileHashes!=null&&groups.Contains(mkey)&&
+                    fileHashes.TryGetValue(file,out var curHash)&&incBase.FileSha.TryGetValue(file,out var baseHash)&&
+                    CI.Equals(curHash,baseHash)&&incBase.MatesByAsm.TryGetValue(mkey,out oldMates);
+                if(sameOwner&&!dirtyGroups.Contains(mkey)){
+                    var reused=oldMates;
                     context.mates.AddRange(reused);
                     incBase.ReusedMateAssemblies++;
                     C.Report("trace.mates.reused",new{file,count=reused.Count});
@@ -315,8 +303,7 @@ public sealed partial class Batch {
                 if(incBase!=null)incBase.RereadMateAssemblies++;
                 C.Report("trace.mates",file);
                 Dictionary<string,D> reuseMap=null;
-                string mkey=file+"|"+Active(a);
-                if(step.B("mates")&&incBase!=null&&incBase.MatesByAsm.TryGetValue(mkey,out var oldMates)){
+                if(sameOwner){
                     reuseMap=new Dictionary<string,D>(CI);
                     foreach(var om in oldMates)if(!reuseMap.ContainsKey(om.S("name")))reuseMap[om.S("name")]=om;
                 }

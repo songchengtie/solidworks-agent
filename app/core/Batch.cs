@@ -246,6 +246,19 @@ public sealed partial class Batch {
         var rows=new List<object>();
         int[] counts=new int[s.I("repeat",1)];
         var all=Strings(s.Arr("files"));
+        if(s.B("preflight")){
+            int blocked=0;
+            foreach(var file in all.Select(RelPath)){
+                C.Report("dependencies.preflight",file);
+                var issues=new List<D>();
+                var links=StoredReferences(file,issues);
+                int embedded=links.Count(x=>x.B("embedded_candidate"));
+                if(issues.Count>0)blocked++;
+                rows.Add(new{file,references=links.Count,embedded_candidates=embedded,issues});
+            }
+            C.SaveArtifact("references-"+(C.Index+1),rows);
+            return new{assemblies=all.Length,blocked,opened=false};
+        }
         var first=new Dictionary<string,string>(CI);
         for(int i=0;i<counts.Length;i++){
             foreach(var name in all){
@@ -266,7 +279,7 @@ public sealed partial class Batch {
             }
             if(s.ContainsKey("expected_refs"))Check(counts[i]==s.I("expected_refs"),"wrong_count","引用条目 "+counts[i]);
         }
-        C.Save("references-"+(C.Index+1),rows);
+        C.SaveArtifact("references-"+(C.Index+1),rows);
         return new{assemblies=all.Length,refs_per_pass=counts};
     }
     IModelDoc2 Open(D step,bool write){

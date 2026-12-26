@@ -160,6 +160,7 @@ def assembly_invalidate(before: str, after: str) -> dict[str, Any]:
         "changed_instances": result["changed_instances"],
         "changed_mates": result["changed_mates"],
         "overlap_changes": result["overlap_comparison"].get("changes", 0),
+        "overlap_comparison": result["overlap_comparison"],
         "cache_plan": result["cache_plan"],
     }
 

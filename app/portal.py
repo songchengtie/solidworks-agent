@@ -38,6 +38,7 @@ HELPTEXT = """SwModel v1.0.0   统一脚手架（建模、装配、感知、增�
   swmodel.cmd asm diff BEFORE AFTER [--show instances|mates|overlaps]
   swmodel.cmd asm invalidate BEFORE AFTER       增量缓存失效计划
   swmodel.cmd asm verify JOB                 复核源与采集文件
+  swmodel.cmd asm preflight JOB SOURCE_DIR FILE.SLDASM [FILE2.SLDASM ...] [--execute]  按各总装所在目录批量查缺件
   swmodel.cmd asm capture JOB SOURCE_DIR FILE.SLDASM CONFIG [--execute]
   swmodel.cmd asm capture-incremental JOB BASE_JOB SOURCE_DIR [--rebuild auto|full|none] [--execute]
   swmodel.cmd asm register JOB               登记本版已完成的全量采集
@@ -215,6 +216,11 @@ def main(argv):
         with args.out.open("xb") as f:
             f.write(raw)
         return view.result(png=str(args.out.resolve()), bytes=len(raw))
+    elif cmd == "preflight":
+        p.add_argument("source")
+        p.add_argument("files", nargs="+")
+        p.add_argument("--execute", action="store_true")
+        return db.preflight(**vars(p.parse_args(argv[2:])))
     elif cmd == "capture":
         p.add_argument("source")
         p.add_argument("file")

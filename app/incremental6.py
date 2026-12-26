@@ -28,32 +28,6 @@ STATE_CHANGES = frozenset(
 )
 
 
-def _path(view, node_id):
-    node = view.nodes.get(node_id) if node_id else None
-    return node.name if node else None
-
-
-def _doc(node):
-    if not node:
-        return None
-    file, config = node.doc
-    return {"file": file, "config": config}
-
-
-def _doc_key(value):
-    return (value["file"], value["config"])
-
-
-def _all_docs(view):
-    return {_doc_key({"file": file, "config": config}) for file, config in view.docs}
-
-
-def _chain_paths(view, node_id):
-    if not node_id:
-        return set()
-    return {(_path(view, item) or "root") for item in view.chain(node_id)}
-
-
 def invalidation_plan(before, after, instances, mates, overlap_detail, overlap_rows):
     """Return a deterministic, conservative reuse/invalidations decision.
 
@@ -70,17 +44,28 @@ def invalidation_plan(before, after, instances, mates, overlap_detail, overlap_r
     state = False
     alignment_failure = False
 
+    def affect(view, node_id):
+        if node_id:
+            for key in (view.paths[""], *view.chain(node_id)):
+                node = view.nodes[key]
+                dependency_paths.add(node.name or "root")
+                affected_docs.add(node.doc)
+
+    # The occurrence diff deliberately skips the root. Its features or mate
+    # definitions can change without moving a single child.
+    root = (before.file, before.config)
+    root_changed = before.docs[root].get("sha256") != after.docs[root].get("sha256")
+    if root_changed:
+        reasons.add("root_file_bytes")
+        affect(before, before.paths[""])
+        geometry = True
+
     for row in instances:
         old_id, new_id = row.get("before"), row.get("after")
-        path = _path(after, new_id) or _path(before, old_id)
-        if path:
-            changed_paths.add(path)
         for view, node_id in ((before, old_id), (after, new_id)):
-            dependency_paths.update(_chain_paths(view, node_id))
-            node = view.nodes.get(node_id) if node_id else None
-            value = _doc(node)
-            if value:
-                affected_docs.add(_doc_key(value))
+            if node_id:
+                changed_paths.add(view.nodes[node_id].name)
+                affect(view, node_id)
         changes = set(row.get("changes", ()))
         reasons.update(changes)
         geometry |= bool(changes & GEOMETRY_CHANGES)
@@ -91,9 +76,14 @@ def invalidation_plan(before, after, instances, mates, overlap_detail, overlap_r
     if mates:
         reasons.add("mate_changes")
         state = True
+        for row in mates:
+            scope = row["scope"]
+            for view in (before, after):
+                affect(view, view.paths.get("" if scope == "root" else scope))
+    uncertain = bool(overlap_detail.get("excluded_keys") or overlap_detail.get("comparable_all") is False)
     if overlap_rows:
         reasons.add("overlap_changes")
-    if overlap_detail.get("excluded_keys"):
+    if uncertain:
         reasons.add("overlap_exclusions")
 
     # A changed boundary or an unpaired path cannot safely reuse dependent
@@ -105,7 +95,7 @@ def invalidation_plan(before, after, instances, mates, overlap_detail, overlap_r
         alignment_failure = True
         reasons.add("path_set_changed")
 
-    all_docs = _all_docs(before) | _all_docs(after)
+    all_docs = before.docs.keys() | after.docs.keys()
     if alignment_failure:
         changed_paths = {
             node.name for view in (before, after) for node in view.nodes.values() if node.name
@@ -115,17 +105,17 @@ def invalidation_plan(before, after, instances, mates, overlap_detail, overlap_r
         invalidated = ["trace", "mates", "pairs", "shapes", "clashes"]
         mode = "full_reread"
         fallback = True
-    elif not instances and not mates and not overlap_rows:
+    elif not root_changed and not instances and not mates and not overlap_rows and not uncertain:
         invalidated = []
         mode = "reuse_unchanged"
         fallback = False
     else:
-        invalidated = ["trace"] if instances or mates else []
+        invalidated = ["trace"] if root_changed or instances or mates else []
         if mates or geometry or state:
             invalidated.extend(("mates", "pairs"))
         if geometry:
             invalidated.append("shapes")
-        if geometry or state or overlap_rows:
+        if geometry or state or overlap_rows or uncertain:
             invalidated.append("clashes")
         # Preserve order while removing duplicates.
         invalidated = list(dict.fromkeys(invalidated))

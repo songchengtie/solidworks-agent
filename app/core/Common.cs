@@ -34,7 +34,8 @@ public static class Util {
         "bad_fit","bad_turn","turn_method","pattern_source","pattern_carrier","pattern_shaft",
         "pattern_recipe","stock_hash","stock_grip","stock_head","stock_identity","replace_removed",
         "state_conflict","no_step","unknown_topic","not_installed","overlapping_circles","link",
-        "attempt_exists","invalid_attempt"
+        "attempt_exists","invalid_attempt","missing_dependency","ambiguous_dependency","bad_base_trace",
+        "bad_unit","bad_count","invalid_cylinders","bad_expect"
     }, CI);
     public static bool ShouldSuggestFeedback(string state, D err){
         if(Env("SWJOB_NO_FEEDBACK_HINT")=="1")return false;

@@ -217,6 +217,8 @@ public sealed partial class Batch {
         IComponent2 CompOf(string k)=>Member(compByName,keys[k]);
         foreach(var m in s.Items("mates",true)){
             string mk=m.S("kind");
+            C.CancelPoint();
+            C.Report("mate.create",new{file,name=m.S("name"),kind=mk});
             if(mk=="width"||mk=="symmetric"){
                 links.Add(CreateAdvancedMate(doc,m,CompOf,cache,ids));
             }else{

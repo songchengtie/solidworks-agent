@@ -69,6 +69,22 @@ def freeze(path, data):
         f.write(raw)
 
 
+def preflight(job, source, files, execute=False):
+    """Check recursive stored references in one SW session, without opening any model."""
+    path = HOME / "plans" / (check_id(job) + ".json")
+    step = Job(job, source).step("dependencies", files=files, preflight=True)
+    result = submit(step, path, execute)
+    if not execute:
+        return result
+    st, folder, _ = state(job)
+    sealed(st)
+    rows = snap.load(st, folder, "references-1.json")
+    blocked = sum(bool(row["issues"]) for row in rows)
+    return dict(job=job, mode="preflight", assemblies=len(rows), blocked=blocked,
+                opened=False, rows=rows, cad_release="not_assessed",
+                meaning="每个总装只查所在目录及子目录。只核已存引用，未打开模型，未证实配置、虚拟件或装配可用。")
+
+
 def capture(job, source, file, config, execute=False):
     path = HOME / "plans" / (check_id(job) + ".json")
     ensure(config and config.strip() and file.lower().endswith(".sldasm"), "请指定总装文件和配置")
@@ -91,6 +107,8 @@ def capture_incremental(job, base_job, source, execute=False, rebuild="auto"):
     file = step0["file"]
     config = step0["config"]
     base_trace = (folder_base / "trace-1.json").resolve(strict=True)
+    digest = st_base["record_hashes"]["trace-1.json"]
+    ensure(sha(base_trace.read_bytes()) == digest, "基线 trace-1.json 摘要变化，禁止复用")
     delta = source_delta(inputs_base, source)
     if delta["mode"] == "reuse_unchanged":
         return dict(mode="reuse_unchanged", base_job=base_job, file=file, config=config, delta=delta)
@@ -103,6 +121,7 @@ def capture_incremental(job, base_job, source, execute=False, rebuild="auto"):
         diagnostic=True,
         rebuild=rebuild,
         base_trace=base_trace,
+        base_trace_sha256=digest,
     )
     result = submit(step, path, execute)
     if execute:

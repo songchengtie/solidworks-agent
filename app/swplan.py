@@ -99,7 +99,7 @@ class Job:
 
     def trace(self, file: str, *, config: str = '', targets=(), all_loaded: bool = False,
               diagnostic: bool = False, mates: bool = False, display: bool = False,
-              rebuild: str = '', base_trace: str | Path = '') -> Job:
+              rebuild: str = '', base_trace: str | Path = '', base_trace_sha256: str = '') -> Job:
         """Read selected features and optionally their assembly context. No document save."""
         args: dict[str, Any] = dict(file=file, config=config, all_loaded=all_loaded, diagnostic=diagnostic,
                     mates=mates, display=display)
@@ -109,6 +109,8 @@ class Job:
             args['rebuild'] = rebuild
         if base_trace:
             args['base_trace'] = str(Path(base_trace).resolve())
+        if base_trace_sha256:
+            args['base_trace_sha256'] = base_trace_sha256
         return self.step('trace', **args)
 
     def probe(self, file: str, config: str, *, target: str, target_config: str, cases, fit: dict) -> Job:
