@@ -6,6 +6,7 @@ if /I "%~1"=="export" goto :export
 if /I "%~1"=="props" goto :props
 if /I "%~1"=="sheet" goto :sheet
 if /I "%~1"=="fab-pack" goto :fabpack
+if /I "%~1"=="feedback" goto :feedback
 "%~dp0app\bin\swjob.exe" %*
 exit /b %errorlevel%
 
@@ -31,4 +32,8 @@ exit /b %errorlevel%
 
 :fabpack
 py -3.12 -X utf8 -B "%~dp0app\sw_fab_pack.py" %*
+exit /b %errorlevel%
+
+:feedback
+py -3.12 -X utf8 -B "%~dp0app\feedback.py" %*
 exit /b %errorlevel%

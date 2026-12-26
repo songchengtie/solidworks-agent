@@ -10,13 +10,22 @@
 
 > 用 v1.1.0-beta.1 和 SOLIDWORKS 2024 SP5.0，执行 `sheet quick` 出 A1 装配图。PDF 里有图框和明细表，四个视图都没有线。预期是能看到零件轮廓。模板是 `gb_a1.drwdot`。
 
+可以用内置命令离线生成脱敏的 Issue 草稿（不会启动 SolidWorks，也不会自动提交）：
+
+```powershell
+.\swmodel.cmd feedback --job <任务ID> --out .\issue-draft.md
+```
+
+也可以加 `--redact 项目代号` 额外脱敏敏感词。
+
 最好再附一条能复现的命令。团队模型不方便分享时，给一张局部截图、删去项目名的日志片段，或者一个能触发同样问题的简单文件就行。`doctor` 会输出本机路径，贴之前遮掉个人信息。
 
 ## 提交修改
 
 1. 在 GitHub 上 Fork 仓库，从 `main` 新建分支。一次集中改一个问题，方便复现和验证。
 2. 改文档时点开相关链接，试跑改过的示例。改代码时写下复现步骤，能用离线用例覆盖的，放到 [app/tests](app/tests)。
-3. 把分支推到自己的 Fork，打开[分支比较页](https://github.com/songchengtie/solidworks-agent/compare)，选择跨 Fork 比较，目标分支选 `songchengtie/solidworks-agent:main`。说明改前、改后和验证结果。有关联工单，附上编号。
+3. 可先运行 `.\swmodel.cmd feedback --pr --out .\pr-draft.md` 生成 PR 草稿并检查改动列表中是否误带 CAD 文件。
+4. 把分支推到自己的 Fork，打开[分支比较页](https://github.com/songchengtie/solidworks-agent/compare)，选择跨 Fork 比较，目标分支选 `songchengtie/solidworks-agent:main`。说明改前、改后和验证结果。有关联工单，附上编号。
 
 直接修错字、补用法或提交小修复都可以，不用先开工单。
 

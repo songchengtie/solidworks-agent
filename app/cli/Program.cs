@@ -213,6 +213,11 @@ static partial class Program {
                 string result=e is JobError j&&j.Code=="cancelled"?"cancelled":"failed";
                 if(host!=null&&((string)host.Summary.V("exit","")!="clean"||host.Summary.ContainsKey("cleanup_error")||e is COMException||e is JobError x&&x.Code=="abnormal_exit"))result="needs_review";
                 if(s.B("saved")||s.ContainsKey("reopen_session"))result="needs_review";
+                var fb=Util.FeedbackHint(p.Id,result,s["error"] as D);
+                if(fb!=null){
+                    s["feedback"]=fb;
+                    Console.Error.WriteLine("[solidworks-agent] 疑似脚手架异常，可运行 "+fb.S("helper_command")+" 生成脱敏 Issue/PR 草稿："+Util.IssueUrl);
+                }
                 state(result,host?.Summary);
             }
             return Print(s,StateCode(s));
@@ -227,7 +232,7 @@ static partial class Program {
             if(args.Length==1&&args[0]=="--startup-lease")return Host.LeaseMain();
             var a=args.Where(x=>x!="--json").ToArray();
             string verb=a.Length==0?"help":a[0];
-            if(verb=="help"||verb=="--help")return Print(new{version=Util.Version,usage="swjob doctor | plan FILE | run FILE | drawing plan|run SPEC | assembly plan|run SPEC | export quick|plan|run ... | props read|set ... | sheet quick|plan|run ... | fab-pack quick|plan|run ... | trace ID PATH | pick ID ... | status ID | brief ID | cancel ID | resume ID | query ID [topic] [--json]",query=QueryUsage,trace=TraceUsage,pick=PickUsage});
+            if(verb=="help"||verb=="--help")return Print(new{version=Util.Version,usage="swjob doctor | plan FILE | run FILE | drawing plan|run SPEC | assembly plan|run SPEC | export quick|plan|run ... | props read|set ... | sheet quick|plan|run ... | fab-pack quick|plan|run ... | feedback [--job ID] [--pr] | trace ID PATH | pick ID ... | status ID | brief ID | cancel ID | resume ID | query ID [topic] [--json]",query=QueryUsage,trace=TraceUsage,pick=PickUsage,feedback=new{repo=Util.RepoUrl,issue_url=Util.IssueUrl,pr_url=Util.PrUrl,command="swjob.cmd feedback [--job ID] [--pr]"}});
             if(verb=="pick")return Print(Pick(a));
             if(verb=="trace")return TraceCommand(a);
             if(verb=="doctor"&&a.Length==1)return Print(Doctor());
@@ -249,7 +254,15 @@ static partial class Program {
                 return Run(plan,true);
             }
             throw new JobError("usage","swjob help");
-        }catch(Exception e){return Print(new{state="rejected",error=Err(e)},2);}
+        }catch(Exception e){
+            var err=Err(e);
+            var fb=Util.FeedbackHint(null,"rejected",err);
+            if(fb!=null){
+                Console.Error.WriteLine("[solidworks-agent] 疑似脚手架异常，可运行 "+fb.S("helper_command")+" 生成脱敏 Issue/PR 草稿："+Util.IssueUrl);
+                return Print(new{state="rejected",error=err,feedback=fb},2);
+            }
+            return Print(new{state="rejected",error=err},2);
+        }
     }
 }
 }

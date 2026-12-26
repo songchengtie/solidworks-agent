@@ -88,7 +88,10 @@ def lines(opt):
     job = check_id(opt.job)
     brief = require(command('brief', job))
     if brief['state'] != 'succeeded':
-        raise ValueError(f"{job}　{brief['state']}　{(brief.get('error') or {}).get('message', brief['next'])}")
+        msg = f"{job}　{brief['state']}　{(brief.get('error') or {}).get('message', brief['next'])}"
+        if brief.get('feedback') or brief['state'] in ('failed', 'needs_review'):
+            msg += f"\n  提示：可运行 swmodel.cmd feedback --job {job} 生成脱敏 Issue/PR 草稿。"
+        raise ValueError(msg)
     first = require(query(job, 'steps', limit=100, current=not opt.archive, rehash=not opt.archive))
     if opt.archive:
         yield '历史记录模式。未核对当前输入和工作副本，不能据此判断当前文件。'

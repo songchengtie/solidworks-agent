@@ -21,6 +21,41 @@ public sealed class JobError : Exception {
 }
 public static class Util {
     public const string Version = "1.0.0";
+    public const string RepoUrl = "https://github.com/songchengtie/solidworks-agent";
+    public const string IssueUrl = "https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md";
+    public const string PrUrl = "https://github.com/songchengtie/solidworks-agent/compare";
+    static readonly HashSet<string> RoutineErrorCodes = new HashSet<string>(new[]{
+        "usage","bad_id","bad_schema","bad_engine","bad_batch","unsupported_operation","missing_file",
+        "unsafe_name","invalid_field","unknown_field","invalid_number","invalid_vector","invalid_json",
+        "no_change","duplicate_dimension","duplicate_output","duplicate_target","duplicate_component",
+        "duplicate_stock","count_contract","installation_claim","rotation","id_conflict","not_found",
+        "not_ready","cancelled","dev_fast_busy","disk_full","source_changed","work_changed",
+        "request_changed","output_changed","record_changed","bad_scope","bad_features","bad_cases",
+        "bad_fit","bad_turn","turn_method","pattern_source","pattern_carrier","pattern_shaft",
+        "pattern_recipe","stock_hash","stock_grip","stock_head","stock_identity","replace_removed",
+        "state_conflict","no_step","unknown_topic","not_installed","overlapping_circles","link",
+        "attempt_exists","invalid_attempt"
+    }, CI);
+    public static bool ShouldSuggestFeedback(string state, D err){
+        if(Env("SWJOB_NO_FEEDBACK_HINT")=="1")return false;
+        if(state=="needs_review")return true;
+        if(state!="failed"&&state!="rejected")return false;
+        string code=err?.V("code") as string ?? "";
+        if(String.IsNullOrEmpty(code))return true;
+        return !RoutineErrorCodes.Contains(code);
+    }
+    public static D FeedbackHint(string jobId, string state, D err){
+        if(!ShouldSuggestFeedback(state, err))return null;
+        string cmd=String.IsNullOrEmpty(jobId)?"swjob.cmd feedback":"swjob.cmd feedback --job "+jobId;
+        return new D{
+            {"action","report_issue_or_pr"},
+            {"repo","songchengtie/solidworks-agent"},
+            {"issue_url",IssueUrl},
+            {"pr_url",PrUrl},
+            {"helper_command",cmd},
+            {"message","如确认为脚手架缺陷或环境兼容问题，可运行 "+cmd+" 生成脱敏草稿并提交 Issue；若已在本地修复，欢迎提交 PR（提交前请核对脱敏内容并确认，勿附涉密模型）。"}
+        };
+    }
     public static readonly UTF8Encoding Utf = new UTF8Encoding(false,true);
     public static readonly StringComparer CI=StringComparer.OrdinalIgnoreCase;
     public static readonly int[] Options={10,119,372};
@@ -32,7 +67,7 @@ public static class Util {
     public static bool DevFast => Env("SWJOB_PROFILE")=="dev-fast" || Env("SWJOB_DEV_FAST")=="1";
     public static string Profile => DevFast ? "dev-fast" : "production";
     public static string Home => Path.GetFullPath(Env("SWJOB_HOME") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SwJob"));
-    public static string LegacyLock => Path.GetFullPath(Env("SWLIB_LOCK_FILE") ?? Path.Combine(Home,".sw_lock"));
+    public static string LegacyLock => Path.GetFullPath(Env("SWLIB_LOCK_FILE") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),@"orca\projects\sw建模学习\脚本\sw2024\.sw_lock"));
     public static string SwExe(){
         var key=(string)Registry.ClassesRoot.OpenSubKey(@"SldWorks.Application.32\CLSID")?.GetValue("");
         string cmd=(string)Registry.ClassesRoot.OpenSubKey(@"CLSID\"+key+@"\LocalServer32")?.GetValue("");

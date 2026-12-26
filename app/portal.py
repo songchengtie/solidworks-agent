@@ -45,6 +45,9 @@ HELPTEXT = """SwModel v1.0.0   统一脚手架（建模、装配、感知、增�
   swmodel.cmd asm measure JOB --pair ID OTHER [--pair ID OTHER ...] [--execute]
   swmodel.cmd asm link JOB PAIRS_JOB         核查并挂接已完成的测距记录
   swmodel.cmd serve [--assembly-only | --allow-recipe LEARN_ID]   默认只读，--assembly-only 仅暴露装配查询
+  swmodel.cmd feedback [--job JOB] [--pr] [--out FILE]          生成脱敏 Issue/PR 草稿（不启动 SW，不自动提交）
+  Issue: https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md
+  PR:    https://github.com/songchengtie/solidworks-agent/compare
   列表按 --offset 0 --limit 8 翻页，limit 范围 1 至 40。搜索会命中完整路径，找模块请加 --kind assembly。
   空间坐标用总装 mm。测量与采集默认只写清单和校验。
   examples / recipes / describe / adapt / clash / learn / make / result / context / diagnose
@@ -60,6 +63,11 @@ def main(argv):
     if not argv or argv[0] in ("-h", "--help") or argv in (["asm"], ["asm", "-h"], ["asm", "--help"]):
         print(HELPTEXT)
         return
+    if argv[0] == "feedback":
+        sys.path.insert(0, str(HERE))
+        import feedback
+
+        raise SystemExit(feedback.run_cli(argv[1:]))
     if argv[0] not in ("asm", "serve"):
         sys.path.insert(0, str(HERE))
         runpy.run_path(str(HERE / "entry.py"), run_name="__main__")
@@ -251,5 +259,16 @@ if __name__ == "__main__":
             display(dict(result, ok=True, version=VERSION))
     except Exception as exc:
         detail = exc.args[0] if exc.args and isinstance(exc.args[0], dict) else str(exc)
-        display(dict(ok=False, version=VERSION, error=dict(code=type(exc).__name__, detail=detail)))
+        payload = dict(ok=False, version=VERSION, error=dict(code=type(exc).__name__, detail=detail))
+        try:
+            sys.path.insert(0, str(HERE))
+            import feedback
+
+            if feedback.should_suggest_feedback(exc):
+                hint = feedback.build_feedback_hint(command=" ".join(sys.argv[1:]))
+                payload["feedback"] = hint
+                print(feedback.stderr_hint(hint), file=sys.stderr)
+        except Exception:
+            pass
+        display(payload)
         sys.exit(2)

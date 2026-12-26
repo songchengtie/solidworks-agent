@@ -2,6 +2,14 @@
 
 [中文首页](README.md) · [使用指南](README.zh-CN.md) · [所有发行版](https://github.com/songchengtie/solidworks-agent/releases)
 
+## 未发布（main） · 2026-12-26
+
+- 新增主动 Issue / PR 提交引导与离线脱敏草稿工具（`app/feedback.py`，入口 `swmodel.cmd feedback` / `swjob.cmd feedback`）。
+  - 新增 `AGENTS.md`（及 `CLAUDE.md` 引用）并在 `server6.py`、`swai.py` 的 MCP instructions 中加入主动引导规范：遇脚手架缺陷或本地修复后主动提示提交 Issue/PR，需经用户确认，严禁上传涉密模型。
+  - C# 运行时（`Common.cs` / `Program.cs` / `Brief.cs`）与 Python 入口（`portal.py` / `entry.py` / `swai.py` / `show.py`）仅在 `needs_review` 或非预期内部异常时附带结构化 `feedback` 字段与单行 stderr 提示，常规参数校验错误不打扰；支持 `SWJOB_NO_FEEDBACK_HINT=1` 关闭。
+  - `feedback` 支持 `--job` 脱敏异常摘要、`--redact` 自定义脱敏词、`--pr` 变更文件扫描与 CAD 扩展名预警；新增 `app/tests/test_feedback.py` 离线回归测试。
+  - 既有 `v1.2.0` Release ZIP 保持不可变。
+
 ## 文档更新 · 2026-12-26
 
 中文设为仓库首页，补充轴套干涉实例、装配采集、MCP 配置、问题反馈和贡献指南。修正旧版示例遗漏的源目录和配置名，按 v1.2.0 实际返回结果列出 21 个只读装配工具。程序和发行包保持 v1.2.0。

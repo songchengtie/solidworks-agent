@@ -171,3 +171,14 @@ $model = 'C:\CAD\Robot\Robot.SLDASM'
 `drawing` 和 `assembly` 用 `plan` 生成清单，改成 `run` 才执行。零件建好后，检查重新打开文件的验证结果，`status=3` 表示草图完全定义。
 
 更多装配命令见 `.\swmodel.cmd asm --help`。如果有步骤没跑通，欢迎[贴出命令和错误信息](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md)。
+
+## 主动反馈与 PR 草稿
+
+仓库通过 `AGENTS.md`（及 `CLAUDE.md` 引用）、MCP instructions 与非预期异常输出引导 AI 代理和使用者在遇到脚手架缺陷时提交 Issue、在本地修复后提交 PR。可直接运行以下命令离线生成脱敏草稿（不启动 SolidWorks、不自动提交，可通过环境变量 `SWJOB_NO_FEEDBACK_HINT=1` 关闭运行时提示）：
+
+```powershell
+.\swmodel.cmd feedback --job <任务ID> --out .\issue-draft.md
+.\swmodel.cmd feedback --pr --out .\pr-draft.md
+```
+
+`swjob.cmd feedback` 支持相同参数；PR 模式会检查 `git status` 并预警误混入的 `.SLDPRT`/`.SLDASM`/`.SLDDRW`/`.STEP`/`.STL`/`.DXF` 文件。

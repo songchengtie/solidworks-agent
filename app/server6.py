@@ -220,6 +220,8 @@ def serve(allowed=None, assembly_only=False):
         "大型装配先 assembly_list 再 assembly_review 看模块，find 后按实例 review 汇总邻件。用实例 ID 查 focus、impact、mate、path。render 看实体，pick 可按图上像素查实例。"
         "nearby 和 view 只筛候选，pairs 读实体实测，fits 查未配合的孔轴，issues 看缺口。引用当前文件前先 assembly_verify。"
         "装配体可按意图留自由度，草图必须完全定义。"
+        "遇到脚手架异常、COM/模板兼容 bug 或能力缺口时，先给出排查结论，再主动询问用户是否用 swmodel.cmd feedback 生成脱敏报告向 songchengtie/solidworks-agent 提交 Issue；"
+        "若在本地修复了脚手架代码或文档并通过离线测试，主动询问用户是否提交 PR（必须经用户确认再提交，严禁上传涉密模型或本机路径）。"
     )
     if not assembly_only:
         import swengine as old

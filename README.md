@@ -152,6 +152,16 @@ $r.evidence_detail.controls | Format-Table restore, back_to_mm, still_added_or_i
 
 由于不同环境的工程图模板、配置命名与导入曲面差异较大，如在实际装配中遇到异常，欢迎[提交 Issue](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md)，并附上 SolidWorks 版本、执行命令与报错信息；涉及保密图纸时提供局部截图或最小复现组件即可。
 
+仓库已在 `AGENTS.md`（含 `CLAUDE.md` 引用）、MCP instructions 及 C#/Python 运行时非预期异常中内置主动反馈引导，遇到脚手架缺陷或完成本地修复时，可离线生成脱敏草稿（不启动 SolidWorks、不自动提交，PR 模式会自动预警误带的 CAD 文件）：
+
+```powershell
+# 生成脱敏 Bug Issue 草稿（可附 --job <任务ID> 读取异常摘要）
+.\swmodel.cmd feedback --job <任务ID> --out .\issue-draft.md
+
+# 本地修复并通过离线测试后，生成 PR 草稿并检查改动文件
+.\swmodel.cmd feedback --pr --out .\pr-draft.md
+```
+
 代码修复与测试用例欢迎[提交 Pull Request](https://github.com/songchengtie/solidworks-agent/compare)。
 
 [贡献指南](CONTRIBUTING.md) · [更新日志](CHANGELOG.md) · [非商业许可（PolyForm Noncommercial 1.0.0）](LICENSE)

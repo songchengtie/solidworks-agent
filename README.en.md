@@ -135,6 +135,16 @@ $r.evidence_detail.controls | Format-Table restore, back_to_mm, still_added_or_i
 
 Due to differences across drawing templates, localized configuration names, and imported geometry, please [open an issue](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md) with your SolidWorks version, executed command, error output, and a minimal reproduction case (or cropped screenshots for confidential models).
 
+Proactive Issue and PR guidance is built into `AGENTS.md` (with `CLAUDE.md`), MCP server instructions, and unexpected C#/Python runtime failures. Generate sanitized drafts offline (never launches SolidWorks, never auto-submits, and warns if CAD files appear in a PR diff):
+
+```powershell
+# Draft a sanitized bug report (optionally attach --job <ID>)
+.\swmodel.cmd feedback --job <ID> --out .\issue-draft.md
+
+# Draft a PR summary and scan changed files for accidental CAD artifacts
+.\swmodel.cmd feedback --pr --out .\pr-draft.md
+```
+
 Fixes and regression cases are welcome via [pull requests](https://github.com/songchengtie/solidworks-agent/compare).
 
 [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [PolyForm Noncommercial 1.0.0](LICENSE)

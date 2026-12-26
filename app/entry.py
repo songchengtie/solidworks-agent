@@ -112,7 +112,15 @@ if __name__ == "__main__":
             )
     except Exception as e:
         detail = e.args[0] if e.args and isinstance(e.args[0], dict) else str(e)
-        print(
-            encode(dict(ok=False, version=demo.VERSION, error=dict(code=type(e).__name__, detail=detail)))
-        )
+        payload = dict(ok=False, version=demo.VERSION, error=dict(code=type(e).__name__, detail=detail))
+        try:
+            import feedback
+
+            if feedback.should_suggest_feedback(e):
+                hint = feedback.build_feedback_hint(command=" ".join(sys.argv[1:]))
+                payload["feedback"] = hint
+                print(feedback.stderr_hint(hint), file=sys.stderr)
+        except Exception:
+            pass
+        print(encode(payload))
         sys.exit(2)

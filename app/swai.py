@@ -13,7 +13,7 @@ import catalog as papers
 import engine
 import snapshot as snap
 
-HOME = Path(os.environ.get("SWAI_HOME", os.path.join(os.environ.get("LOCALAPPDATA", "."), "SwJob", "ai")))
+HOME = Path(os.environ.get("SWAI_HOME", r"D:\SwJob-v040"))
 DB = Path(os.environ.get("SWAI_DB", HOME / "models.sqlite"))
 CAT = Path(os.environ.get("SWAI_CATALOG", HOME / "national.json"))
 
@@ -143,7 +143,11 @@ def serve():
 
     mcp = FastMCP(
         "SwAI",
-        instructions="先查 jobs、facets 或 catalog，再 find → inspect_doc → checks。默认快照。禁止以其代替交付验收。",
+        instructions=(
+            "先查 jobs、facets 或 catalog，再 find → inspect_doc → checks。默认快照。禁止以其代替交付验收。"
+            "遇到脚手架异常、COM/模板兼容 bug 或能力缺口时，先给出排查结论，再主动询问用户是否用 swmodel.cmd feedback 生成脱敏报告向 songchengtie/solidworks-agent 提交 Issue；"
+            "若在本地修复了脚手架代码或文档并通过离线测试，主动询问用户是否提交 PR（必须经用户确认再提交，严禁上传涉密模型或本机路径）。"
+        ),
     )
     notes = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
     for fn in TOOLS:
@@ -249,13 +253,19 @@ if __name__ == "__main__":
         if result is not None:
             print(snap.encode(dict(version=engine.VERSION, ok=True, **result)))
     except Exception as exc:  # noqa: BLE001 - CLI exposes one JSON error even for optional SDK failures
-        print(
-            snap.encode(
-                {
-                    "version": engine.VERSION,
-                    "ok": False,
-                    "error": {"code": type(exc).__name__, "message": str(exc)},
-                }
-            )
-        )
+        payload = {
+            "version": engine.VERSION,
+            "ok": False,
+            "error": {"code": type(exc).__name__, "message": str(exc)},
+        }
+        try:
+            import feedback
+
+            if feedback.should_suggest_feedback(exc):
+                hint = feedback.build_feedback_hint(command=" ".join(sys.argv[1:]))
+                payload["feedback"] = hint
+                print(feedback.stderr_hint(hint), file=sys.stderr)
+        except Exception:
+            pass
+        print(snap.encode(payload))
         sys.exit(2)

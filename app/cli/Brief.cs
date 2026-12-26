@@ -67,6 +67,7 @@ static partial class Program {
             err?.S("code","")=="pending_process"?"先核实上一次自建进程是否结束":
             File.Exists(Path.Combine(dir,"saved.json"))?"保留工作副本，resume 校验摘要后仅复开":
             "未发布，检查错误。resume 会从未改的输入另建副本";
+        var feedback=Util.FeedbackHint(s.S("id"),s.S("state"),err);
         return new{id=s.S("id"),state=s.S("state"),engine=s.S("engine"),attempt=s.I("number"),
             elapsed_ms=s.V("elapsed_live_ms",s.V("elapsed_ms")),queue_ms=s.V("queue_ms",s.V("queue_live_ms")),
             ahead=s.V("ahead"),completed_steps=rows.Length,totals,saved,verification=s.S("verification","not_required"),
@@ -76,7 +77,7 @@ static partial class Program {
             mechanical_audit=s.S("mechanical_audit","not_run"),cad_release="not_assessed",
             changed_count=Values(s.V("changed")).Length,changed_preview=Values(s.V("changed")).Take(5).ToArray(),work=s.V("work"),records=dir,error=err,
             progress=Terminal(s)?s.V("last_operation"):s.V("progress"),age_ms=s.V("progress_age_ms"),
-            live=s.V("live"),cancel_requested=s.B("cancel_requested"),next=hint};
+            live=s.V("live"),cancel_requested=s.B("cancel_requested"),next=hint,feedback};
     }
 }
 }
