@@ -38,6 +38,88 @@ class PairDelta(unittest.TestCase):
     def setUp(self):
         self.a, self.b = view(), view(digest="b")
 
+    def test_excluded_combines_regions_and_reasons_without_assigning_a_volume(self):
+        a, b = self.a, self.b
+        a.scan, b.scan = (
+            dict(missing_poses=0, job="s1"),
+            dict(missing_poses=0, job="s2"),
+        )
+        ids = pair_key(a.get(A).id, a.get(B).id)
+        a.uncertain = [
+            dict(ids=ids, reasons=["x", "y"], body_mm3=3),
+            dict(ids=ids, reasons=["x"]),
+        ]
+        b.uncertain = [dict(ids=[b.get(B).id, b.get(A).id], reasons=["x"])]
+        r = delta6.compare(a, b, "excluded")
+        self.assertEqual(r["total"], 1)
+        m = r["overlap_comparison"]
+        self.assertEqual(m["excluded_keys"], 1)
+        self.assertEqual(m["excluded_by_scope"], {"cross": 1})
+        self.assertEqual(m["excluded_by_reason"], {"x": 1, "y": 1})
+        row = r["rows"][0]
+        self.assertEqual(row["paths"], sorted((A, B)))
+        self.assertEqual(row["before"]["uncertain_entries"], 2)
+        self.assertEqual(row["before"]["reasons"], ["x", "y"])
+        self.assertEqual(row["after"]["job"], "s2")
+        self.assertIsNone(row["delta_mm3"])
+        self.assertIsNone(row["before"]["positive_mm3"])
+        self.assertEqual(delta6.compare(a, b, "overlaps")["total"], 0)
+        self.assertEqual(r["cache_plan"], delta6.compare(a, b)["cache_plan"])
+
+    def test_excluded_missing_pose_no_synthetic_zero(self):
+        a, b = self.a, self.b
+        a.scan, b.scan = dict(missing_poses=0), dict(missing_poses=1)
+        a.clashes[pair_key(a.get(A).id, a.get(B).id)] = {"overlap_mm3": 0.5}
+        b.missing_scan_poses = {A}
+        ab = delta6.compare(a, b, "excluded")["rows"][0]
+        ba = delta6.compare(b, a, "excluded")["rows"][0]
+        self.assertEqual(ab["before"]["positive_mm3"], 0.5)
+        self.assertEqual(ab["after"]["reasons"], ["missing_scan_pose"])
+        self.assertIsNone(ab["after"]["positive_mm3"])
+        self.assertEqual(ab["before"], ba["after"])
+        self.assertEqual(ab["after"], ba["before"])
+        del b.missing_scan_poses
+        self.assertIn(
+            "unlocated_pose_gap",
+            delta6.compare(a, b, "excluded")["rows"][0]["after"]["reasons"],
+        )
+
+    def test_empty_exclusions_are_not_proof_of_coverage(self):
+        a, b = self.a, self.b
+        self.assertFalse(
+            delta6.compare(a, b, "excluded")["overlap_comparison"]["both_measured"]
+        )
+        a.scan = b.scan = dict(missing_poses=1)
+        r = delta6.compare(a, b, "excluded")
+        self.assertEqual(r["total"], 0)
+        self.assertFalse(r["overlap_comparison"]["comparable_all"])
+        self.assertEqual(
+            r["overlap_comparison"]["missing_poses"], {"before": 1, "after": 1}
+        )
+
+    def test_excluded_cli_paging_distinguishes_within_and_unassigned(self):
+        a, b = self.a, self.b
+        a.scan = b.scan = dict(missing_poses=0)
+        t = a.get(A).id
+        a.uncertain = [dict(ids=(t, t)), dict(ids=()), dict(ids=(t, t))]
+        with patch.object(server6, "opened", side_effect=lambda j: {"a": a, "b": b}[j]):
+            first = server6.assembly_diff("a", "b", "excluded", 0, 1)
+            second = server6.assembly_diff("a", "b", "excluded", 1, 1)
+            cli = portal.main(
+                ["asm", "diff", "a", "b", "--show", "excluded", "--limit", "1"]
+            )
+        self.assertEqual(first, cli)
+        self.assertEqual(first["next_offset"], 1)
+        self.assertIsNone(second["next_offset"])
+        self.assertEqual(first["overlap_comparison"], second["overlap_comparison"])
+        self.assertEqual(
+            first["overlap_comparison"]["excluded_by_scope"],
+            {"within": 1, "unassigned": 1},
+        )
+        self.assertEqual(first["rows"][0]["paths"], [])
+        self.assertEqual(second["rows"][0]["paths"], [A, A])
+        self.assertEqual(second["rows"][0]["before"]["uncertain_entries"], 2)
+
     def test_missing_position_is_not_a_disappearing_report(self):
         a, b = self.a, self.b
         a.scan, b.scan = dict(missing_poses=0), dict(missing_poses=1)

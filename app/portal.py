@@ -39,7 +39,7 @@ HELPTEXT = """SwModel v1.0.0   统一脚手架（建模、装配、感知、增�
   点选与出图使用相同参数，原图 1720×1180 左上为 (0,0)。绘图区 x=22..1293，y=100..1093。
   方向 iso / reverse / front / back / top / bottom / left / right。默认 isolated 只看选择，context 加邻件，xray 淡化遮挡物。
   swmodel.cmd asm view JOB --out FILE.png [--instance ID] [--around 40] [--highlight ID]
-  swmodel.cmd asm diff BEFORE AFTER [--show instances|mates|references|overlaps|pairs]
+  swmodel.cmd asm diff BEFORE AFTER [--show instances|mates|references|overlaps|excluded|pairs]
   swmodel.cmd asm invalidate BEFORE AFTER       增量缓存失效计划
   swmodel.cmd asm verify JOB                 复核源与采集文件
   swmodel.cmd asm preflight-report JOB [FILE.SLDASM] [--kind missing|missing_configuration|ambiguous|indirect|duplicates]  核验预检结果并查看同名候选
@@ -195,7 +195,7 @@ def main(argv):
     elif cmd == "diff":
         p.add_argument("before")
         p.add_argument("after")
-        p.add_argument("--show", default="instances", help="instances、mates、references、overlaps 或 pairs（局部实测和待核项，默认实例页附配对计数）")
+        p.add_argument("--show", default="instances", help="instances、mates、references、overlaps、excluded（整装排除路径和两侧原因）或 pairs（局部实测和待核项，默认实例页附配对计数）")
     elif cmd == "invalidate":
         p.add_argument("before")
         p.add_argument("after")

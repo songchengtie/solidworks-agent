@@ -153,7 +153,7 @@ def assembly_issues(job: str, kind: str = "", offset: int = 0, limit: int = 8) -
 def assembly_diff(
     before: str, after: str, show: str = "instances", offset: int = 0, limit: int = 8
 ) -> dict[str, Any]:
-    """同名同根配置两次采集的差异。show 选 instances、mates、references、overlaps 或 pairs。默认有配对记录即附 pair_comparison，pairs 按容差比较局部测距并分列单侧、未知和整装争议。引用按记录特征统计增减行。结果附带保守缓存失效计划。"""
+    """同名同根配置两次采集的差异。show 选 instances、mates、references、overlaps、excluded 或 pairs。默认有配对记录即附 pair_comparison，pairs 按容差比较局部测距并分列单侧、未知和整装争议。excluded 列出被整装差值排除的路径组合及两侧原因，空的 overlaps 不代表均可比。引用按记录特征统计增减行。结果附带保守缓存失效计划。"""
     return compare(opened(before), opened(after), show, offset, limit)
 
 

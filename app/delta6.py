@@ -68,7 +68,7 @@ def reference_changes(a, b):
             for k in sorted(left.keys() | right.keys()) if left[k] != right[k]]
 
 
-def overlaps(a, b):
+def overlaps(a, b, *, excluded_rows=None):
     if not a.scan or not b.scan:
         return dict(both_measured=False, before_measured=bool(a.scan), after_measured=bool(b.scan),
                     meaning="两份快照均需登记整装检测"), []
@@ -80,21 +80,46 @@ def overlaps(a, b):
         }
 
     previous, current = mapped(a), mapped(b)
-    excluded = set()
-    for v in (a, b):
+    def review(v):
+        by_path = defaultdict(list)
         for item in v.uncertain:
-            excluded.add(tuple(sorted(v.nodes[k].name for k in item["ids"])))
+            key = tuple(sorted(v.nodes[k].name for k in item["ids"]))
+            by_path[key].append(item)
+        absent = frozenset(getattr(v, "missing_scan_poses", ()))
+        return by_path, absent, len(absent) != v.scan["missing_poses"]
+
+    before, gaps_a, gap_unknown_a = review(a)
+    after, gaps_b, gap_unknown_b = review(b)
+    excluded = 0
+    scopes = Counter()
+    reasons = Counter()
     changed = []
-    missing = set()
-    incomplete = False
-    for v in (a,b):
-        absent = getattr(v,"missing_scan_poses",())
-        incomplete |= len(absent) != v.scan["missing_poses"]
-        missing.update(absent)
-    for names in sorted(set(previous) | set(current)):
-        if (incomplete or names in excluded or not missing.isdisjoint(names)
+
+    def side(v, hits, gaps, unknown, positive, names):
+        entries = hits.get(names, ())
+        why = {code for entry in entries for code in (entry.get("reasons") or ["unverified_hit"])}
+        if unknown:
+            why.add("unlocated_pose_gap")
+        if not gaps.isdisjoint(names):
+            why.add("missing_scan_pose")
+        if any(k not in v.paths for k in names):
+            why.add("missing_path")
+        return dict(job=v.scan.get("job"), positive_mm3=positive.get(names),
+                    uncertain_entries=len(entries), reasons=sorted(why))
+
+    for names in sorted(previous.keys() | current.keys() | before.keys() | after.keys()):
+        if (gap_unknown_a or gap_unknown_b or names in before or names in after
+                or not gaps_a.isdisjoint(names) or not gaps_b.isdisjoint(names)
                 or any(k not in a.paths or k not in b.paths for k in names)):
-            excluded.add(names)
+            left = side(a, before, gaps_a, gap_unknown_a, previous, names)
+            right = side(b, after, gaps_b, gap_unknown_b, current, names)
+            scope = ("unassigned" if len(names) != 2 else
+                     "within" if names[0] == names[1] else "cross")
+            excluded += 1
+            scopes[scope] += 1
+            reasons.update(set(left["reasons"]) | set(right["reasons"]))
+            if excluded_rows is not None:
+                excluded_rows.append(dict(paths=names, scope=scope, before=left, after=right, delta_mm3=None))
             continue
         old = previous.get(names, 0.0)
         new = current.get(names, 0.0)
@@ -123,10 +148,16 @@ def overlaps(a, b):
     return dict(
         both_measured=True,
         comparable_all=complete,
-        excluded_keys=len(excluded),
+        excluded_keys=excluded,
+        excluded_by_scope=dict(sorted(scopes.items())),
+        excluded_by_reason=dict(sorted(reasons.items())),
+        missing_poses=dict(before=a.scan["missing_poses"], after=b.scan["missing_poses"]),
+        unmatched_paths=dict(before=len(a.paths.keys() - b.paths.keys()), after=len(b.paths.keys() - a.paths.keys())),
         changes=len(changed),
         counts=dict(Counter(it["change"] for it in changed)),
-        meaning="两次静态检测的报告差值。零代表未报告正交叠，缺位姿、有疑点或无法匹配的记录单独排除。",
+        meaning="overlaps 只列可比的静态报告差值。零代表未报告正交叠。用 show=excluded 查排除的路径组合，"
+                "同一原因每组只计一次，不同原因可重叠。positive_mm3 仅列该侧可核的正值，空值不能当零。"
+                "空页不代表可比，仍需查 comparable_all、缺位姿数和未对齐的路径数。",
     ), changed
 
 
@@ -279,9 +310,11 @@ def compare(a, b, show="instances", offset=0, limit=8):
                     changes="added" if not before[key] else "removed" if not after[key] else "modified",
                 )
             )
-    detail, changed = overlaps(a, b)
+    excluded = []
+    detail, changed = overlaps(a, b, excluded_rows=excluded if show == "excluded" else None)
     references = reference_changes(a, b)
-    sections = {"instances": rows, "mates": links, "overlaps": changed, "references": references}
+    sections = {"instances": rows, "mates": links, "overlaps": changed, "references": references,
+                "excluded": excluded}
     extra = {}
     pair_stats = None
     # Evidence reuse cannot depend on which page the user is viewing.
@@ -290,7 +323,7 @@ def compare(a, b, show="instances", offset=0, limit=8):
         if show in ("pairs", "instances"):
             extra["pair_comparison"] = pair_stats
     cache_plan = invalidation_plan(a, b, rows, links, detail, changed, references, pair_stats=pair_stats)
-    ensure(show in sections, "show 取 instances、mates、references、overlaps 或 pairs")
+    ensure(show in sections, "show 取 instances、mates、references、overlaps、excluded 或 pairs")
     return b.result(
         before_job=a.meta["job"],
         before_snapshot=a.seed[:16],
