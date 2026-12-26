@@ -209,6 +209,11 @@ def attach(v, key, expected, inputs, sw):
     rows = check_report(v, key, expected, inputs, sw)
     for k, item in rows.items():
         old = v.pairs.get(k)
+        if old is not None and "conflicting_pair_reports" in old.get("reasons", ()):
+            # Replacing the second report could show two agreeing witnesses
+            # for A/B/A, losing the evidence that made the pair uncertain.
+            old.setdefault("additional_jobs", []).append(key)
+            continue
         if old is not None and not equivalent(old, item):
             item = dict(
                 a=k[0],
@@ -217,7 +222,7 @@ def attach(v, key, expected, inputs, sw):
                 reasons=["conflicting_pair_reports"],
                 job=key,
                 other_job=old["job"],
-                reports=[old.get("reports", [old])[0], item],
+                reports=[old, item],
             )
         v.pairs[k] = item
     v.pair_jobs.append(key)
@@ -228,6 +233,21 @@ def equivalent(x, y):
         return False
     if x["status"] == "unknown":
         dx, dy = x.get("distance_mm"), y.get("distance_mm")
+        first, second = x.get("conflicting_observations"), y.get("conflicting_observations")
+        if first is not None or second is not None:
+            if not isinstance(first, dict) or not isinstance(second, dict):
+                return False
+            for field in ("closest_mm", "intersection_sum_mm3", "boolean_sum_mm3"):
+                a, b = first.get(field), second.get(field)
+                if type(a) not in (int, float) or type(b) not in (int, float):
+                    return False
+                if not math.isfinite(a) or not math.isfinite(b):
+                    return False
+                if field == "closest_mm":
+                    if abs(a - b) > geo.TOL:
+                        return False
+                elif not math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-6):
+                    return False
         left, right = x.get("failed_check", {}), y.get("failed_check", {})
         if any(left.get(k) != right.get(k) for k in ("reason", "interference", "boolean_status")):
             return False
@@ -259,7 +279,8 @@ def show(v, instance="", other="", offset=0, limit=8):
         **section,
         tolerance_mm=geo.TOL,
         meaning="空结果表示没测。zero_within_tolerance 为容差内零距，unknown 无法定性。"
-                "overlap_mm3 是局部结果，整装对照见 whole_scan，not_reported 表示整装未报告这一对。仅限当前静态姿态。",
+                "overlap_mm3 是局部结果，整装对照见 whole_scan，not_reported 表示整装未报告这一对。"
+                "重复报告不一致时保留两份冲突读数，additional_jobs 列出此后载入的任务。仅限当前静态姿态。",
     )
 
 

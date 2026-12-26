@@ -129,6 +129,58 @@ class GeometryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "证据有变化"):
                 db.current("source")
 
+    def test_repeated_measurement_keeps_the_conflicting_witnesses(self):
+        import pairs6
+
+        key = ("A", "B")
+        view = SimpleNamespace(meta={"job":"src"}, seed="trace", pairs={}, pair_jobs=[])
+        rows = []
+        for i, distance in enumerate((1.0, 2.0, 1.0, 1.0)):
+            rows.append(dict(a="A", b="B", job=f"test{i}", distance_mm=distance,
+                             overlap_mm3=0.0, status="separated"))
+        link = Mock()
+        with (patch.object(db, "evidence_link", return_value=link),
+              patch.object(db, "unjson", side_effect=[
+                  dict(job=r["job"], state_sha="hash", trace_sha="trace") for r in rows
+              ]),
+              patch.object(pairs6, "check_report", side_effect=[{key:r} for r in rows])):
+            for row in rows:
+                pairs6.attach(view, row["job"], "hash", {}, "test")
+        result = view.pairs[key]
+        self.assertEqual(result["status"], "unknown")
+        self.assertEqual(result["reasons"], ["conflicting_pair_reports"])
+        self.assertEqual([r["distance_mm"] for r in result["reports"]], [1.0, 2.0])
+        self.assertEqual(result["other_job"], result["reports"][0]["job"])
+        self.assertEqual(result["job"], result["reports"][1]["job"])
+        self.assertEqual(result["additional_jobs"], ["test2", "test3"])
+        self.assertEqual(view.pair_jobs, [r["job"] for r in rows])
+
+    def test_unknowns_with_different_contradictory_observations(self):
+        import pairs6
+
+        first = dict(
+            status="unknown", reasons=["distance_contradicts_overlap"], distance_mm=None,
+            conflicting_observations=dict(
+                closest_mm=0.5, intersection_sum_mm3=1.0, boolean_sum_mm3=1.0,
+                point_a_mm=[0,0,0], point_b_mm=[0,0,0.5],
+            ),
+        )
+        self.assertTrue(pairs6.equivalent(first, deepcopy(first)))
+        # Witness positions are not unique on two parallel surfaces.
+        other = deepcopy(first)
+        other["conflicting_observations"].update(
+            point_a_mm=[1,0,0], point_b_mm=[1,0,0.5], boolean_sum_mm3=1.0000001
+        )
+        self.assertTrue(pairs6.equivalent(first, other))
+        for key in ("closest_mm", "intersection_sum_mm3", "boolean_sum_mm3"):
+            changed = deepcopy(first)
+            changed["conflicting_observations"][key] += 0.1
+            self.assertFalse(pairs6.equivalent(first, changed))
+            self.assertFalse(pairs6.equivalent(changed, first))
+        missing = deepcopy(first)
+        del missing["conflicting_observations"]
+        self.assertFalse(pairs6.equivalent(first, missing))
+
     def test_local_overlap_must_disclose_conflicting_volume(self):
         import clash6
         key = ("A","B")
