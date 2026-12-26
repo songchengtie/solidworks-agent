@@ -34,9 +34,16 @@ CAD_EXTENSIONS = {
 }
 
 _SAFE_JOB_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
-_WIN_USERS_BS_RE = re.compile(r"(?i)[A-Za-z]:\\Users\\[^\\/\s\"']+")
-_WIN_USERS_FS_RE = re.compile(r"(?i)[A-Za-z]:/Users/[^\\/\s\"']+")
-_UNC_SHARE_RE = re.compile(r"\\\\[^\\/\s\"']+\\[^\\/\s\"']+")
+# Match a whole path, including spaces, up to a clear delimiter. Prefer
+# omitting adjacent unquoted prose to exposing a project or model name.
+_PATH_START = (
+    r"(?<![a-zA-Z0-9_.])[a-zA-Z]:[\\/]|(?<![:/])//|\\\\|"
+    r"(?<![\w.:/])/(?=[^/\s\"'<>|]+(?:/|\.))"
+)
+_PATH_RE = re.compile(
+    rf"(?:{_PATH_START})[^\r\n\"<>|\x60]*?"
+    rf"(?=[\r\n\"<>|\x60]|\Z|\s+(?:{_PATH_START}|--[a-zA-Z]))"
+)
 _DOCTOR_SAFE_FIELDS = (
     "version",
     "engine_default",
@@ -99,16 +106,29 @@ def _env_replacements() -> list[tuple[str, str]]:
 
 
 def sanitize_text(text: str, extra_redact: Iterable[str] = ()) -> str:
-    """Redact local paths, usernames, UNC shares, and custom sensitive terms."""
+    """Remove absolute paths, then redact user-specified terms."""
     if not text:
         return ""
-    out = str(text)
-    for needle, token in _env_replacements():
-        out = _replace_ci(out, needle, token)
-    out = _WIN_USERS_BS_RE.sub("<USERPROFILE>", out)
-    out = _WIN_USERS_FS_RE.sub("<USERPROFILE>", out)
-    out = _UNC_SHARE_RE.sub("<UNC_SHARE>", out)
     custom = sorted({w for w in extra_redact if w and w.strip()}, key=len, reverse=True)
+    roots = _env_replacements()
+
+    def path_token(match: re.Match) -> str:
+        path = match.group().replace("\\", "/").casefold()
+        label = "<PATH>"
+        if path.startswith("//"):
+            label = "<UNC_SHARE>"
+        elif re.match(r"(?:[a-z]:/users/|/home/|/users/)", path):
+            label = "<USERPROFILE>"
+        for needle, token in roots:
+            root = needle.replace("\\", "/").casefold()
+            if path == root or path.startswith(root + "/"):
+                label = token
+                break
+        if any(word.casefold() in path for word in custom):
+            label += " <REDACTED>"
+        return label
+
+    out = _PATH_RE.sub(path_token, str(text))
     for word in custom:
         out = _replace_ci(out, word, "<REDACTED>")
     return out
@@ -198,13 +218,14 @@ def _git_output(cwd: Path, args: list[str], timeout: int = 5, strip_output: bool
     return proc.stdout.strip() if strip_output else proc.stdout.rstrip("\r\n")
 
 
-def _sanitize_obj(obj, extra_redact: Iterable[str]):
+def _sanitize_obj(obj, extra_redact: Iterable[str], *, keep_keys: bool = False):
     if isinstance(obj, str):
         return sanitize_text(obj, extra_redact)
     if isinstance(obj, list):
-        return [_sanitize_obj(x, extra_redact) for x in obj]
+        return [_sanitize_obj(x, extra_redact, keep_keys=keep_keys) for x in obj]
     if isinstance(obj, dict):
-        return {sanitize_text(str(k), extra_redact): _sanitize_obj(v, extra_redact) for k, v in obj.items()}
+        return {(k if keep_keys else sanitize_text(str(k), extra_redact)):
+                _sanitize_obj(v, extra_redact, keep_keys=keep_keys) for k, v in obj.items()}
     return obj
 
 
@@ -267,11 +288,18 @@ def _collect_job(job_id: str, extra_redact: list[str]) -> dict:
     if isinstance(err, dict):
         safe_err = {
             "code": str(err.get("code", "")),
-            "message": sanitize_text(str(err.get("message", "")), extra_redact),
+            "message": str(err.get("message", "")),
             "hresult": str(err.get("hresult", "")),
         }
+    # Event detail, file and configuration can carry project/model names even
+    # when the event has no absolute path. Keep the small diagnostic subset.
     last_op = state.get("last_operation")
-    safe_last_op = json.dumps(_sanitize_obj(last_op, extra_redact), ensure_ascii=False) if last_op else ""
+    safe_last_op = ""
+    if isinstance(last_op, dict):
+        fields = {k: last_op[k] for k in ("op", "stage", "step", "elapsed_ms")
+                  if isinstance(last_op.get(k), (str, int, float))}
+        if fields:
+            safe_last_op = json.dumps(_sanitize_obj(fields, extra_redact, keep_keys=True), ensure_ascii=False)
     error_tail: list[str] = []
     attempt_raw = str(state.get("attempt", "")).strip()
     if attempt_raw:
@@ -280,9 +308,9 @@ def _collect_job(job_id: str, extra_redact: list[str]) -> dict:
         try:
             if attempt_dir.resolve().is_relative_to(job_dir.resolve()):
                 err_txt = attempt_dir / "error.txt"
-                if err_txt.is_file():
+                if err_txt.is_file() and err_txt.resolve().is_relative_to(job_dir.resolve()):
                     lines = err_txt.read_text(encoding="utf-8", errors="replace").splitlines()
-                    error_tail = [sanitize_text(line, extra_redact) for line in lines[-20:]]
+                    error_tail = lines[-20:]
         except (OSError, ValueError):
             pass
     return {
@@ -300,32 +328,31 @@ def _collect_job(job_id: str, extra_redact: list[str]) -> dict:
     }
 
 
-def _parse_porcelain_path(line: str) -> str:
-    if len(line) < 4:
-        return ""
-    body = line[3:].strip()
-    if " -> " in body:
-        body = body.split(" -> ", 1)[1].strip()
-    if len(body) >= 2 and body[0] == '"' and body[-1] == '"':
-        body = body[1:-1]
-    return body
+def _porcelain_paths(data: str):
+    # Git's -z form puts the destination first, followed by a separate
+    # NUL-terminated source for renames/copies. No quotePath escapes.
+    records = iter(data.split("\0"))
+    for entry in records:
+        if len(entry) < 4:
+            continue
+        if any(flag in "RC" for flag in entry[:2]):
+            next(records, None)
+        yield entry[3:]
 
 
 def _collect_pr_status(repo_dir: Path, extra_redact: list[str]) -> dict:
-    porcelain = _git_output(repo_dir, ["status", "--porcelain"], strip_output=False)
+    porcelain = _git_output(repo_dir, ["status", "--porcelain=v1", "-z", "--untracked-files=all"],
+                            strip_output=False)
     if porcelain is None:
         return {"git_repo": False, "changed_files": [], "cad_warnings": [], "diff_stat": ""}
     changed: list[str] = []
     cad_warnings: list[str] = []
-    for line in porcelain.splitlines():
-        rel = _parse_porcelain_path(line)
-        if not rel:
-            continue
+    for rel in _porcelain_paths(porcelain):
         safe_rel = sanitize_text(rel, extra_redact)
         changed.append(safe_rel)
         if Path(rel).suffix.lower() in CAD_EXTENSIONS:
             cad_warnings.append(safe_rel)
-    diff_stat = _git_output(repo_dir, ["diff", "--stat"]) or ""
+    diff_stat = _git_output(repo_dir, ["diff", "--shortstat"]) or ""
     return {
         "git_repo": True,
         "changed_files": changed,
@@ -427,6 +454,18 @@ def _render_pr_markdown(payload: dict) -> str:
     return "\n".join(lines)
 
 
+def _gh_command(mode: str, title: str, out_file: str, redact: list[str]) -> str:
+    # This example is for PowerShell. Never copy an absolute output path
+    # into the shareable payload, even if the report itself stays local.
+    def literal(value: str) -> str:
+        return "'" + value.replace("'", "''") + "'"
+
+    body = f"<{mode}-draft.md>"
+    if out_file and not re.search(r"[\\/\r\n:]", out_file):
+        body = sanitize_text(out_file, redact)
+    return f"gh {mode} create --repo {REPO} --title {literal(title)} --body-file {literal(body)}"
+
+
 def build_payload(
     *,
     job_id: str = "",
@@ -448,19 +487,18 @@ def build_payload(
         "summary": sanitize_text(summary, extra),
         "command": sanitize_text(command, extra),
         "error": sanitize_text(error, extra),
-        "env": env,
+        "env": _sanitize_obj(env, extra, keep_keys=True),
     }
+    summary = payload["summary"].strip()
     if pr_mode:
         payload["pr"] = _collect_pr_status(root, extra)
-        title = (summary.splitlines()[0].strip() if summary.strip() else "chore: describe fix")[:80]
-        payload["title"] = sanitize_text(title, extra)
+        payload["title"] = (summary.splitlines()[0].strip() if summary else "chore: describe fix")[:80]
         payload["url"] = PR_URL
         payload["markdown"] = _render_pr_markdown(payload)
-        body_ref = out_file or "<pr-draft.md>"
-        payload["gh_command"] = f'gh pr create --repo {REPO} --title "{payload["title"]}" --body-file "{body_ref}"'
+        payload["gh_command"] = _gh_command("pr", payload["title"], out_file, extra)
     else:
         if job_id:
-            payload["job"] = _collect_job(job_id, extra)
+            payload["job"] = _sanitize_obj(_collect_job(job_id, extra), extra, keep_keys=True)
         default_title = ""
         if payload.get("job", {}).get("error", {}) and payload["job"]["error"].get("code"):
             default_title = f"[{payload['job']['error']['code']}] "
@@ -468,13 +506,11 @@ def build_payload(
             default_title += summary.splitlines()[0].strip()
         elif payload.get("job", {}).get("error", {}) and payload["job"]["error"].get("message"):
             default_title += payload["job"]["error"]["message"].splitlines()[0].strip()
-        title = default_title[:80]
-        payload["title"] = sanitize_text(title, extra)
+        payload["title"] = default_title.splitlines()[0][:80] if default_title else ""
         payload["url"] = ISSUE_URL + (f"&title={quote(payload['title'])}" if payload["title"] else "")
         payload["markdown"] = _render_issue_markdown(payload)
-        body_ref = out_file or "<issue-draft.md>"
         title_arg = payload["title"] or "<简要现象>"
-        payload["gh_command"] = f'gh issue create --repo {REPO} --title "{title_arg}" --body-file "{body_ref}"'
+        payload["gh_command"] = _gh_command("issue", title_arg, out_file, extra)
     return payload
 
 
