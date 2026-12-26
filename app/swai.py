@@ -131,12 +131,12 @@ def rotation(
 
 
 def step_check(job: str, step: int = 1, file: str = "", limit: int = 8,
-               offset: int = 0) -> dict[str, Any]:
-    """复读只读 export 任务中的 STEP，检查遗漏实体、开壳与原生体积。有 BOM 时按名称复核数量和单件体积。file 填导出文件名，默认检查顶层。不会启动 SW。"""
+               offset: int = 0, snapshot: str = "") -> dict[str, Any]:
+    """复读只读 export 任务中的 STEP，检查遗漏实体、开壳与原生体积。有 BOM 时按名称复核数量和单件体积。file 填导出文件名，默认检查顶层。snapshot 可填同输入装配快照 JOB，核对总装坐标系和逐安装位体积。不会启动 SW。"""
     import stepcheck
 
     engine.window(limit, offset)
-    return stepcheck.check(job, step, file, limit, offset)
+    return stepcheck.check(job, step, file, limit, offset, snapshot)
 
 
 TOOLS = (jobs, facets, catalog, step_check, find, inspect_doc, checks, mates, exact, trial_plan, rotation)
@@ -187,7 +187,9 @@ def main(argv=None):
                 cmd.add_argument(k, type=p.annotation)
             else:
                 option = "--" + k.replace("_", "-")
-                if p.annotation is bool:
+                if fn is step_check and k == "snapshot":
+                    cmd.add_argument(option, default=p.default, help="同输入的已登记装配快照 JOB，核对 STEP 安装位及其体积")
+                elif p.annotation is bool:
                     cmd.add_argument(option, action="store_true")
                 else:
                     cmd.add_argument(option, default=p.default, type=p.annotation)

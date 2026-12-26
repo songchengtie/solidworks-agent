@@ -76,6 +76,7 @@ def read_step(raw):
     """Inspect definitions once and count their solid volumes per occurrence."""
     try:
         from OCP.STEPCAFControl import STEPCAFControl_Reader
+        from OCP.TopLoc import TopLoc_Location
         from OCP.IFSelect import IFSelect_RetDone
         from OCP.XCAFDoc import XCAFDoc_DocumentTool as Doc, XCAFDoc_ShapeTool as Shape
         from OCP.TDocStd import TDocStd_Document
@@ -96,13 +97,16 @@ def read_step(raw):
             return attr.Get().ToExtString()
         return str(label.Tag()) if fallback else ""
 
-    def walk(label, branch):
+    def walk(label, branch, parent):
         ensure(len(branch) < 128, "STEP 装配层次异常")
         obj = label
+        position = parent
         if Shape.IsReference_s(label):
             obj = TDF_Label()
             ensure(Shape.GetReferredShape_s(label, obj), "STEP 引用缺失")
-            placement = Shape.GetLocation_s(label).Transformation()
+            local = Shape.GetLocation_s(label)
+            placement = local.Transformation()
+            position = parent.Multiplied(local)
             ensure(abs(abs(placement.ScaleFactor()) - 1) < 1e-10, "STEP 安装位缩放未核")
         path = branch + [name(label)]
         if Shape.IsAssembly_s(obj):
@@ -112,7 +116,7 @@ def read_step(raw):
                 "STEP 子装配缺件",
             )
             for i in range(1, children.Length() + 1):
-                yield from walk(children.Value(i), path)
+                yield from walk(children.Value(i), path, position)
         else:
             # Use definition identity, not a display name or a part number.
             for label2, value in measured:
@@ -123,7 +127,10 @@ def read_step(raw):
                 ensure(not shape.IsNull(), "STEP 零件缺少几何")
                 value = _measure(shape)
                 measured.append((obj, value))
-            yield dict(path=path, name=name(obj, False), **value)
+            matrix = position.Transformation()
+            # SolidWorks stores the three column vectors followed by the origin (mm).
+            pose = [matrix.Value(i, j) for j in (1, 2, 3, 4) for i in (1, 2, 3)]
+            yield dict(path=path, name=name(obj, False), step_pose=pose, **value)
 
     reader = STEPCAFControl_Reader()
     ensure(hasattr(reader, "ReadStream"), "当前 OCP 不支持从内存复读 STEP")
@@ -139,7 +146,8 @@ def read_step(raw):
     root.GetFreeShapes(labels)
     measured = []
     rows = [
-        row for i in range(1, labels.Length() + 1) for row in walk(labels.Value(i), [])
+        row for i in range(1, labels.Length() + 1)
+        for row in walk(labels.Value(i), [], TopLoc_Location())
     ]
     ensure(rows, "STEP 为空")
     return rows
@@ -291,9 +299,10 @@ def _review_rows(rows):
     seen = set()
     for row in rows:
         flags = row.get("bom_issues")
-        if not row["issues"] and not flags:
+        other = row["issues"] or row.get("placement", {}).get("issues")
+        if not other and not flags:
             continue
-        if not row["issues"] and flags == ["bom_quantity"]:
+        if not other and flags == ["bom_quantity"]:
             detail = row["bom"]
             key = (detail["file"], detail["config"])
             if key in seen:
@@ -463,7 +472,23 @@ def compare_installed(rows, scope):
     return summary, problems
 
 
-def summarize(rows, reference, warnings, limit=8, offset=0, bom=None, step_input=None):
+def _occurrence_review(rows, *, bom, positions):
+    geometry = [bool(r["issues"]) for r in rows]
+    part = [bool(r.get("bom_issues")) for r in rows]
+    placement = [bool(r.get("placement", {}).get("issues")) for r in rows]
+    by_issue = Counter(code for r in rows for code in set(r["issues"]))
+    return dict(
+        affected=sum(any(flags) for flags in zip(geometry, part, placement, strict=True)),
+        geometry=sum(geometry),
+        geometry_by_issue=dict(sorted(by_issue.items())),
+        bom=sum(part) if bom else None,
+        placement=sum(placement) if positions else None,
+        scope="按 STEP 安装位去重计数，各原因可重叠。未检查的类别为 null。"
+              "不含只有原生记录的安装位。snapshot_position 只统计快照侧未配对的明细行。",
+    )
+
+
+def summarize(rows, reference, warnings, limit=8, offset=0, bom=None, step_input=None, positions=None):
     ensure(rows, "STEP 为空")
     rows, comparison, missing = compare_bom(rows, bom)
     solids = sum(x["solids"] for x in rows)
@@ -472,7 +497,12 @@ def summarize(rows, reference, warnings, limit=8, offset=0, bom=None, step_input
     # Show context before repeated per-occurrence discrepancies. Otherwise a
     # long BOM can push the relevant native warning onto a much later page.
     groups.sort(key=lambda g: "assembly_differs_from_part" not in g["issues"])
-    flagged = details + groups + list(_review_rows(rows)) + missing
+    extra, unmatched = {}, []
+    if positions is not None:
+        import stepplacement
+        rows, extra["placement"], unmatched = stepplacement.compare(rows, positions)
+    rows = [{k: v for k, v in row.items() if k != "step_pose"} for row in rows]
+    flagged = details + unmatched + groups + list(_review_rows(rows)) + missing
     counts = Counter(r["kind"] for r in flagged)
     kinds = (
         "native_input",
@@ -481,6 +511,8 @@ def summarize(rows, reference, warnings, limit=8, offset=0, bom=None, step_input
         "bom_group",
         "bom_only",
     )
+    if positions is not None:
+        kinds += ("snapshot_position",)
     usable = [r["measured_mm3"] for r in rows if r["measured_mm3"] is not None]
     measured = math.fsum(usable) if usable else None
     second = [
@@ -513,6 +545,8 @@ def summarize(rows, reference, warnings, limit=8, offset=0, bom=None, step_input
         issues.append("native_input_review")
     if installed and installed["status"] == "review":
         issues.append("installed_review")
+    if positions is not None and extra["placement"]["status"] == "review":
+        issues.append("placement_review")
     if consistent is False:
         issues.append("volume_disagreement")
     return dict(
@@ -520,8 +554,12 @@ def summarize(rows, reference, warnings, limit=8, offset=0, bom=None, step_input
         issues=issues,
         occurrences=len(rows),
         solids=solids,
+        occurrence_review=_occurrence_review(
+            rows, bom=comparison is not None, positions=positions is not None
+        ),
         native_input=native,
         installed=installed,
+        **extra,
         review_count=len(flagged),
         review_by_kind={kind: counts[kind] for kind in kinds},
         offset=offset,
@@ -581,7 +619,7 @@ def checked_path(folder, item):
 _recent = deque(maxlen=4)
 
 
-def check(job, step, file, limit=8, offset=0):
+def check(job, step, file, limit=8, offset=0, snapshot=""):
     import records6 as db
     from catalog import digest
 
@@ -604,6 +642,11 @@ def check(job, step, file, limit=8, offset=0):
     )
     item, link = select_export(report, file)
     path = checked_path(folder, link)
+    positions = None
+    if snapshot:
+        import stepplacement
+        ensure(item is report, "位姿核对仅限总装 STEP")
+        positions = stepplacement.reference(db, snapshot, state, folder, report, link)
     key = (path, link["sha256"], seal)
     cached = dict(_recent.copy()).get(key)
     if cached is None:
@@ -622,7 +665,13 @@ def check(job, step, file, limit=8, offset=0):
         offset,
         item.get("bom"),
         link.get("step_input"),
+        positions,
     )
+    if positions is not None:
+        ensure(
+            stepplacement.reference(db, snapshot, state, folder, report, link) == positions,
+            "复读期间装配位姿证据发生变化",
+        )
     ensure(
         db.state(job)[2] == seal
         and digest(path) == link["sha256"]

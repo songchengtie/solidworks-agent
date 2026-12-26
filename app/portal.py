@@ -9,7 +9,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 VERSION = "1.0.0"
 HELPTEXT = """SwModel v1.0.0   统一脚手架（建模、装配、感知、增量失效、改型）
-  swmodel.cmd step-check JOB [--step 1] [--file FILE.STEP]      复读已导出的 STEP 实体、开壳和体积
+  swmodel.cmd step-check JOB [--step 1] [--file FILE.STEP] [--snapshot ASM_JOB]  复读 STEP，可核对位姿
   swmodel.cmd asm list [--text 名称] [--compatible-only]
   swmodel.cmd asm summary JOB
   swmodel.cmd asm review JOB [ID] [--scope occurrence|file|config]        模块及外部邻件汇总

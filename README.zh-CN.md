@@ -244,6 +244,13 @@ $model = 'C:\CAD\Robot\Robot.SLDASM'
 - 选择 STEP 和 BOM 时还记录装配内的实体体积。复读结果的 `installed` 按文件和配置分组，组内排序比较，避免把安装状态等同于单独打开的零件。不按体积猜测实例位置。装配状态和独立零件不同的组会标识为 `assembly_differs_from_part`。
 - 整体和单件均保留两档自适应积分结果（目标相对误差 1e-8、1e-12），两者互相超差或相对同一参考值的判定不同会标记 `integration_sensitive` 或 `bom_integration_sensitive`。此时相关体积判定为空或装配内对照组计入未知。请对照 `measured_solid_mm3`、`refined_solid_mm3`，在明细中查看 `measured_mm3`、`refined_mm3`。两次读数一致也无法证明真实体积。
 - `review_count` 是各页合计的明细行数。`review_by_kind` 分开统计原生输入提示（`native_input`）、装配内对照组（`installed_group`）、STEP 安装位（`step_occurrence`）、仅数量不符的 BOM 组（`bom_group`）和仅见于 BOM 的组（`bom_only`）。同一件可能同时出现在组和实例明细中。装配内对照组的 `max_abs_step_vs_installed_mm3`（兼容旧字段 `max_abs_delta_mm3`）是 STEP 与装配内实体体积各自排序后逐项绝对差的最大值，`max_abs_installed_vs_part_mm3` 则比较装配内实体与独立零件。空值表示这组差值无法核实。
+
+可选的安装位对照使用 `swmodel.cmd step-check EXPORT_JOB --snapshot ASM_JOB` 或 MCP `step_check(job=EXPORT_JOB, snapshot=ASM_JOB)`。需要带 BOM 和装配内记录的顶层 STEP，以及同一批输入文件、总装、配置和采集器的已登记装配快照。复核两份封存记录和输入摘要，不启动 SolidWorks。当前源文件是否变化请另用 `asm verify ASM_JOB` 核对。
+
+- 看 `placement` 的 `native_instances`、`step_occurrences`、`matched_occurrences`。按文件和配置分组，逐层累乘 STEP 引用变换。原点距离不超过 0.0001 mm，方向矩阵九项差值的欧氏范数不超过 0.000001，两边都只有一个候选时，才核对该安装位的装配内体积。体积不参与配对。位姿缺失、引用歧义和重合安装位保留待核。
+- `occurrence_review.affected` 是按 STEP 安装位去重的待核数，`geometry`、`bom` 和 `placement` 的原因可能重叠，不能相加。未核的类别为空。形状问题看 `geometry_by_issue`。另看 `placement.frame_status` 和 `placement.matched_volume_status`，分别回答安装位是否全部配对，以及已匹配位置的体积是否可确认。即便 `snapshot_position` 为零，仍可能有开壳、无实体或安装位体积待核。
+- 原生安装位未配对时看 `review` 里的 `snapshot_position`。STEP 侧的问题归到各自的 `step_occurrence`，其中 `placement.instance` 指向可确定的原生实例。两侧都有待核行时，不能把行数相加当作丢失的零件数。组内体积排序相符时，仍可能发现两个安装位的体积互换。
+- 快照和写出来自两次重建。可动件、定义坐标系改变或隐藏件都可能造成差异。位置匹配不保证几何和装配正确。没有有效实体时，即便坐标系吻合，体积仍不能确认。
 - 结果仅覆盖这次导出。体积相符也不能确认位置、形状、装配完整性或草图约束，仍需看原生文件及下游检查。
 
 ### 工程图检查
