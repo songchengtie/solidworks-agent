@@ -2,94 +2,92 @@
 
 由 ROBOCON 机械组长亲自操刀，主要面向专业机械设计（尤其是超大型装配体）的 **SOLIDWORKS 2024** 自动化引擎。
 
-让 Claude Code、Codex、Cursor 真正接手复杂机械任务——千件级大装配的改型、排查、全定义建模与一键出图。
+面向 Claude Code、Codex、Cursor 等 AI 代理，提供千件级装配体离线索引、改型试装与干涉归因、全定义参数化建模、国标工程图与加工文件打包能力。
 
-[下载 v1.2.0](https://github.com/songchengtie/solidworks-agent/releases/download/v1.2.0/solidworks-agent-v1.2.0-win-x64.zip) · [中文使用指南](README.zh-CN.md) · [接入 MCP](README.zh-CN.md#接入-mcp) · [实测数据](docs/assembly-performance.zh-CN.md) · [提 Issue](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md) · [English](README.en.md)
+[下载 v1.2.0](https://github.com/songchengtie/solidworks-agent/releases/download/v1.2.0/solidworks-agent-v1.2.0-win-x64.zip) · [中文使用指南](README.zh-CN.md) · [接入 MCP](README.zh-CN.md#接入-mcp) · [性能实测](docs/assembly-performance.zh-CN.md) · [问题反馈](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md) · [English](README.en.md)
 
 <table>
   <tr>
     <td width="42%" align="center">
-      <img src="docs/exam15-assembly.png" alt="AI 零手点建出的第 15 届成图国赛夹具总装" />
+      <img src="docs/exam15-assembly.png" alt="第 15 届“高教杯”全国成图大赛国赛夹具总装 3D 模型" />
       <br />
       <sub>3D 总装（29 种原生零件 / 33 实例）</sub>
     </td>
     <td width="58%" align="center">
-      <img src="docs/exam15-drawing.png" alt="自动生成的国标 A1 工程图，含四视图、17 个序号球与 29 项 BOM" />
+      <img src="docs/exam15-drawing.png" alt="自动生成的国标 A1 工程图，含四视图、17 个序号球与 29 项 BOM 明细表" />
       <br />
-      <sub>国标 A1 工程图（1:1 / 17 序号球 / 29 项 BOM）</sub>
+      <sub>国标 A1 工程图（比例 1:1 / 17 序号球 / 29 项 BOM）</sub>
     </td>
   </tr>
 </table>
 
-上面这套支架铣削夹具，是只给 AI 一份 **5 页的第 15 届成图国赛真题 PDF** 盲测跑出来的。**57 分钟**建成 **29 个原生 `.SLDPRT`**（光铸件底座就 29 张草图），重新打开核验：**全部草图黑线完全定义、0 固定关系**，自动装配并吐出带明细表的国标 A1 工程图。
+以上支架铣削夹具由 AI 基于一份 **5 页第 15 届“高教杯”全国成图大赛国赛真题 PDF** 盲测生成。总耗时 **57 分钟**，完成 **29 个原生 `.SLDPRT`**（其中铸件底座含 29 张草图）；经独立进程重新打开核验，**全部草图完全定义且固定关系为 0**，并自动生成总装与带明细表的国标 A1 工程图。
 
-当然也有翻车的地方——23 件有参考模型的零件里总体积差 `1.78%`，但只有 8 件单件误差 ≤ 1%，总装也还是按坐标固定的。[逐件误差和复盘直接公开 →](docs/exam15-blind-benchmark.zh-CN.md)
-
----
-
-## 为什么自己另起炉灶？
-
-做机器人结构时，普通的 SolidWorks 脚本很快就会撞墙。这四件事是我实在受不了才动手重写的：
-
-1. **pywin32 跨进程读大装慢到死**
-
-   我们车上有 **1,840 个实例、3,994 条配合**。老的 Python 脚本跨进程遍历读写要 **232 秒**；把 C# 内核直接塞进 SolidWorks 进程后，这一步压到了 **2.4 秒**（整车检查 `342 s → 115 s`）。整装采集一次存成本地索引，关掉 SolidWorks 也能 **1.7 ms** 查清一块板装在全车哪几处，换个 AI 对话也不用重新打开总装。[看六轮实测计时 →](docs/assembly-performance.zh-CN.md)
-
-2. **拒绝“满屏蓝线”和靠固定糊弄过关**
-
-   很多自动化脚本画完一堆欠定义草图，一改尺寸整棵特征树直接炸红。这里写完模型默认走**独立 SolidWorks 进程冷复开验收**，草图必须全黑线完全定义，特征树干净可二改。
-
-3. **改完尺寸配合全绿，一加工全撞了**
-
-   脚手架会在隔离副本里把改好的零件**装回总装试装**，按完整实例路径对比改前改后的干涉体积变化：
-   - 齿轮油泵轴套外径 `Ø20 → Ø20.4 mm`，配合报错 `0`，四个装位全和支座干出新干涉；
-   - 国赛隔垫同时改了厚度（`10 → 10.4 mm`）和横孔（`Ø6 → Ø6.2 mm`），隔垫自己没撞，齿轮却被顶偏 `0.4 mm` 撞上螺母（`172.22 mm³`）。给 `adapt` 加上 `--diagnose`，它自动控制变量逐项撤回尺寸重测——**退孔径照撞，退厚度归零**，一眼锁定真凶。
-
-4. **发加工前导几百个 STEP / DXF 导到吐**
-
-   `fab-pack` 按命名和材料自动分拣：铝件（STEP + GB 图）、钢件（STEP + DXF + PDF）、碳板（自动找最大面导出 1:1 去水印 DXF）、打印件（STL）、标准件（只进 BOM），顺手打好 `加工BOM汇总.csv`。4 种材料从建模、装配、出 A3 图到拆加工包，一条清单 2 次 SW 启动、**152 秒**跑完。[看完整基准 →](docs/benchmarks-v1.1.0-beta.1.zh-CN.md)
-
-如果平时只需要让 AI 点几下当前打开的窗口，[SolidworksMCP](https://github.com/aryesil/SolidworksMCP) 和 [MCP_CAD](https://github.com/danielproxd2/solidworks-mcp) 已经做得不错。SolidWorks Agent 专攻**千件级大装配的多轮改版**——离线快照留痕、隔离副本试装、干涉差量归因和冷复开验收。
+在具备参考模型的 23 件零件中，合计体积偏差为 `1.78%`，其中 8 件单件体积误差 ≤ `1%`；本次总装实例采用绝对坐标定位。[查看逐件误差分析与复盘 →](docs/exam15-blind-benchmark.zh-CN.md)
 
 ---
 
-## 能力速览
+## 核心工程特性
 
-| 模块 | 能干什么 | 实测锚点 |
+1. **SolidWorks 进程内 C# 内核与毫秒级离线索引**
+
+   以 ROBOCON 实车装配（BR v4.1.7，**1,840 个实例 / 3,994 条配合**）为例，传统 `pywin32` 跨进程读取与记录耗时 **232 秒**；迁入 SolidWorks 进程内 C# 内核后缩短至 **2.4 秒**，完整检查总耗时由 **342 秒降至 115 秒**。整装采集一次并建立本地索引后，无需保持 SolidWorks 运行即可按 **1.7 ms** 中位延迟检索零件复用位置，支持跨会话连续查询。[查看完整计时记录 →](docs/assembly-performance.zh-CN.md)
+
+2. **强约束建模与独立进程冷复开验收**
+
+   参数化建模强制校验草图约束状态，禁止以批量“固定”替代可编辑几何约束。生产模式下，每次写操作均通过独立 SolidWorks 进程重新打开磁盘文件，核验重建状态与全部草图定义完整度，保障交付模型的可编辑性。
+
+3. **隔离副本试装与干涉变化归因**
+
+   零件改型后自动在隔离副本中回装至总装，按完整实例路径逐对比改动前后的静态干涉体积变化：
+   - **齿轮油泵轴套案例**：外径由 `Ø20` 扩至 `Ø20.4 mm` 后，SolidWorks 报告配合错误为 `0`，但在四处装配位置均与支座产生新增干涉。
+   - **国赛隔垫案例**：同时调整厚度（`10 → 10.4 mm`）与横孔直径（`Ø6 → Ø6.2 mm`）后，齿轮发生 `0.4 mm` 位移并与螺母形成 `172.22 mm³` 新增干涉。为 `adapt` 附加 `--diagnose` 参数后，引擎自动逐项回退单一尺寸并重新试装：仅恢复孔径时干涉仍存在，仅恢复厚度时干涉归零，直接定位根本诱因。
+
+4. **国标工程图生成与按材料分拣加工包**
+
+   `fab-pack` 按命名与材料规则自动完成文件分类导出：铝件（STEP + GB 工程图）、钢件（STEP + DXF + PDF）、碳板（自动识别最大平面导出 1:1 去水印 DXF）、3D 打印件（STL）及外购标准件（仅汇总至采购清单），同步生成 `加工BOM汇总.csv`。4 种材料从建模、装配、出 A3 图到打包加工文件，单清单仅需 2 次 SolidWorks 启动，耗时 **152 秒**。[查看全量实测基准 →](docs/benchmarks-v1.1.0-beta.1.zh-CN.md)
+
+> **与同类工具的定位区别**：对于面向当前活动窗口的常规操作，[SolidworksMCP](https://github.com/aryesil/SolidworksMCP) 与 [MCP_CAD](https://github.com/danielproxd2/solidworks-mcp) 已提供较完整的支持。SolidWorks Agent 聚焦于**超大型装配体的多轮工程改版**，重点解决离线快照留痕、隔离副本试装、干涉差量归因与冷复开验收问题。
+
+---
+
+## 功能与实测概览
+
+| 模块 | 核心能力 | 实测数据 |
 | --- | --- | --- |
-| **大装感知 & 增量采集** | 离线索引查复用、查配合、查邻件；改完零件增量重采；21 个只读 MCP 工具 | BR v4.1.7 改 1 件重采 `360 s → 217 s` |
-| **参数化建件** | 16 类原生特征：拉伸/切除、旋转、槽口、阵列、镜像、抽壳、斜基准面、放样、弯管、3D 螺旋弹簧 | 国赛 29 件全部冷复开全定义 |
-| **装配配合 & 试转** | 13 类原生配合：同心、宽度、对称、限位、齿轮（支持导入件圆柱面）、齿条等；临时角度配合实测速比 | 17T : 136T 舵轮实测 `-40° → +5.000°` |
-| **改型 & 干涉归因** | 隔离副本试装、版本间干涉体积逐对比、逐项撤回尺寸定位根因 | 隔垫案例自动锁定厚度引起 `172.22 mm³` 碰撞 |
-| **国标工程图 & 加工包** | 自动生成 `.SLDDRW` / PDF / DWG / 去水印 DXF，带 BOM 与序号球；按材料一键拆分加工包 | 4 材料全链路 2 次冷启 / `152 s` |
+| **装配感知与增量采集** | 离线索引检索复用、配合与邻件；改件后增量重采；21 个只读 MCP 工具 | BR v4.1.7 单件修改重采 `360 s → 217 s` |
+| **参数化零件建模** | 16 类原生特征：拉伸/切除、旋转、槽口、阵列、镜像、抽壳、斜基准面、放样、弯管与螺旋扫描 | 国赛 29 件 100% 冷复开完全定义 |
+| **装配配合与运动校验** | 13 类原生配合：同心、宽度、对称、限位、齿条及齿轮配合（支持导入件圆柱面）；临时角度驱动校验 | 17T : 136T 齿轮实测 `-40° → +5.000°` |
+| **改型试装与干涉归因** | 隔离副本回装、版本间干涉体积逐对比、单一变量回退定位诱因 | 隔垫案例自动锁定厚度致 `172.22 mm³` 干涉 |
+| **国标工程图与加工包** | 自动生成 `.SLDDRW` / PDF / DWG / 去水印 DXF，含 BOM 与序号球；按材料输出加工包 | 4 材料全流程 2 次冷启 / `152 s` |
 
 ---
 
-## 3 分钟上手
+## 快速开始
 
-环境：**Windows x64** · **SOLIDWORKS 2024**（实测 SP5.0）· **Python 3.12**（带 `py` 启动器）。
+运行环境：**Windows x64** · **SOLIDWORKS 2024**（实测 SP5.0）· **Python 3.12**（含 `py` 启动器）。
 
-### 1. 安装和自检
+### 1. 安装与环境自检
 
-下载 [v1.2.0 预编译包](https://github.com/songchengtie/solidworks-agent/releases/download/v1.2.0/solidworks-agent-v1.2.0-win-x64.zip) 解压到任意目录，打开 PowerShell：
+下载 [v1.2.0 预编译包](https://github.com/songchengtie/solidworks-agent/releases/download/v1.2.0/solidworks-agent-v1.2.0-win-x64.zip) 并解压，在目录内打开 PowerShell 执行：
 
 ```powershell
 py -3.12 -m pip install -r .\app\requirements.txt
 .\swjob.cmd doctor --json
 ```
 
-### 2. 给自己的装配建索引并离线搜件
+### 2. 采集装配快照并离线查询
 
-把目录、总装文件名和配置名换成你的（首次安装若 `lock_state` 为 `absent`，看[指南初始化命令](README.zh-CN.md#安装和检查)）：
+将源目录、总装文件名与配置名替换为实际工程参数（首次安装若 `lock_state` 为 `absent`，参阅[初始化说明](README.zh-CN.md#安装和检查)）：
 
 ```powershell
 .\swmodel.cmd asm capture robot01 C:\CAD\Robot Robot.SLDASM "默认" --execute
 .\swmodel.cmd asm find robot01 "轴套"
 ```
 
-### 3. 接入 Claude Code / Codex / Cursor
+### 3. 接入 MCP（Claude Code / Codex / Cursor）
 
-把下面这段并入客户端的 `mcpServers`，路径改成你的解压目录（提供 21 个只读查询工具，重操作走 CLI）：
+将以下配置合并至客户端的 `mcpServers` 字段并修正为实际解压路径（提供 21 个只读查询工具，建模与导出操作通过 CLI 执行）：
 
 ```json
 {
@@ -102,9 +100,9 @@ py -3.12 -m pip install -r .\app\requirements.txt
 }
 ```
 
-连上后直接问 AI：“用 `assembly_list` 找到 `robot01`，把所有叫‘轴套’的零件按子装配分组，列出直接配合的对象和干涉。”
+连接后可向 AI 发出指令：“使用 `assembly_list` 查找 `robot01`，将所有名称包含‘轴套’的零件按子装配分组，并列出其直接配合对象与静态干涉结果。”
 
-### 4. 一键出图 / 拆加工包
+### 4. 导出国标工程图与加工包
 
 ```powershell
 .\swjob.cmd sheet quick drw01 C:\CAD\Robot\Robot.SLDASM --formats slddrw,pdf,dwg --bom --out .\drw --execute
@@ -112,16 +110,16 @@ py -3.12 -m pip install -r .\app\requirements.txt
 ```
 
 <details>
-<summary>没开 SolidWorks？直接翻随包的真实干涉排查记录</summary>
+<summary>离线复核随包干涉归因数据（无需启动 SolidWorks）</summary>
 
-解压后只需 Python 3.12，两条命令读出上面提到的隔垫对照数据：
+解压后仅需 Python 3.12，即可读取隔垫尺寸回退对照记录：
 
 ```powershell
 $r = .\swmodel.cmd examples --job make-704652985be796408ef9 | ConvertFrom-Json
 $r.evidence_detail.controls | Format-Table restore, back_to_mm, still_added_or_increased_count
 ```
 
-也可以查齿轮油泵轴套扩孔 `Ø20 → Ø20.4` 的四处碰撞：
+也可查看齿轮油泵轴套 `Ø20 → Ø20.4 mm` 产生的四处新增干涉记录：
 
 ```powershell
 .\swmodel.cmd examples --text "轴套 20.4" --signal silent --limit 1
@@ -129,14 +127,14 @@ $r.evidence_detail.controls | Format-Table restore, back_to_mm, still_added_or_i
 
 </details>
 
-完整命令、参数说明、版本对比和建模接口见 **[中文使用指南](README.zh-CN.md)**。
+完整命令参数、版本对比与二次开发接口详见 **[中文使用指南](README.zh-CN.md)**。
 
 ---
 
-## 踩坑了？欢迎反馈
+## 问题反馈与贡献
 
-SolidWorks 的模板、中文配置名、导入曲面和旧版插件坑很多。如果在你的装配上翻车了，直接[开个 Issue](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md)，贴上 SW 版本、跑的命令和报错；图纸涉密的话截一小块图，或者拎两个最小复现件出来就行。
+由于不同环境的工程图模板、配置命名与导入曲面差异较大，如在实际装配中遇到异常，欢迎[提交 Issue](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md)，并附上 SolidWorks 版本、执行命令与报错信息；涉及保密图纸时提供局部截图或最小复现组件即可。
 
-修好了也欢迎[直接提 PR](https://github.com/songchengtie/solidworks-agent/compare)，带个能把旧版跑挂的样例最好。
+代码修复与测试用例欢迎[提交 Pull Request](https://github.com/songchengtie/solidworks-agent/compare)。
 
 [贡献指南](CONTRIBUTING.md) · [更新日志](CHANGELOG.md) · [非商业许可（PolyForm Noncommercial 1.0.0）](LICENSE)
