@@ -4,7 +4,7 @@
 
 面向 Claude Code、Codex、Cursor 等 AI 代理，提供千件级装配体离线索引、改型试装与干涉归因、全定义参数化建模、国标工程图与加工文件打包能力。
 
-[下载 v1.2.0](https://github.com/songchengtie/solidworks-agent/releases/download/v1.2.0/solidworks-agent-v1.2.0-win-x64.zip) · [中文使用指南](README.zh-CN.md) · [接入 MCP](README.zh-CN.md#接入-mcp) · [性能实测](docs/assembly-performance.zh-CN.md) · [问题反馈](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md) · [English](README.en.md)
+[下载 v1.2.1](https://github.com/songchengtie/solidworks-agent/releases/download/v1.2.1/solidworks-agent-v1.2.1-win-x64.zip) · [中文使用指南](README.zh-CN.md) · [接入 MCP](README.zh-CN.md#接入-mcp) · [性能实测](docs/assembly-performance.zh-CN.md) · [问题反馈](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md) · [English](README.en.md)
 
 <table>
   <tr>
@@ -86,7 +86,7 @@ SolidWorks Agent 聚焦于**千件级超大型装配体的多轮改型、整装�
 
 ### 1. 安装与环境自检
 
-下载 [v1.2.0 预编译包](https://github.com/songchengtie/solidworks-agent/releases/download/v1.2.0/solidworks-agent-v1.2.0-win-x64.zip) 并解压，在目录内打开 PowerShell 执行：
+下载 [v1.2.1 预编译包](https://github.com/songchengtie/solidworks-agent/releases/download/v1.2.1/solidworks-agent-v1.2.1-win-x64.zip) 并解压，在目录内打开 PowerShell 执行：
 
 ```powershell
 py -3.12 -m pip install -r .\app\requirements.txt

@@ -2,13 +2,13 @@
 
 [中文首页](README.md) · [使用指南](README.zh-CN.md) · [所有发行版](https://github.com/songchengtie/solidworks-agent/releases)
 
-## 未发布（main） · 2026-12-26
+## [v1.2.1](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.2.1) · 2026-12-26
 
 - 新增主动 Issue / PR 提交引导与离线脱敏草稿工具（`app/feedback.py`，入口 `swmodel.cmd feedback` / `swjob.cmd feedback`）。
   - 新增 `AGENTS.md`（及 `CLAUDE.md` 引用）并在 `server6.py`、`swai.py` 的 MCP instructions 中加入主动引导规范：遇脚手架缺陷或本地修复后主动提示提交 Issue/PR，需经用户确认，严禁上传涉密模型。
   - C# 运行时（`Common.cs` / `Program.cs` / `Brief.cs`）与 Python 入口（`portal.py` / `entry.py` / `swai.py` / `show.py`）仅在 `needs_review` 或非预期内部异常时附带结构化 `feedback` 字段与单行 stderr 提示，常规参数校验错误不打扰；支持 `SWJOB_NO_FEEDBACK_HINT=1` 关闭。
   - `feedback` 支持 `--job` 脱敏异常摘要、`--redact` 自定义脱敏词、`--pr` 变更文件扫描与 CAD 扩展名预警；新增 `app/tests/test_feedback.py` 离线回归测试。
-  - 既有 `v1.2.0` Release ZIP 保持不可变。
+- 修复公开仓库中 `Common.cs` 的 `LegacyLock` 默认路径与 `swai.py` 的 `HOME` 默认路径，恢复为跨环境通用默认值（`<SWJOB_HOME>\.sw_lock` 与 `<LOCALAPPDATA>\SwJob\ai`）。
 
 ## 文档更新 · 2026-12-26
 
@@ -29,6 +29,17 @@
 ---
 
 ## Technical notes in English
+
+## [v1.2.1] - 2026-12-26
+
+### Added
+- Proactive Issue & PR submission guidance and offline sanitized draft generator (`app/feedback.py`, exposed via `swmodel.cmd feedback` and `swjob.cmd feedback`).
+- `AGENTS.md` (with `CLAUDE.md`) and updated MCP server instructions in `server6.py` and `swai.py`, guiding agents to ask before filing sanitized Issues or PRs without ever uploading confidential CAD files.
+- Targeted runtime `feedback` JSON hints and single-line `stderr` notices on `needs_review` and unexpected C#/Python failures (`SWJOB_NO_FEEDBACK_HINT=1` disables hints; routine validation errors stay quiet).
+- Offline unit tests in `app/tests/test_feedback.py`.
+
+### Fixed
+- Restored portable public defaults in `Common.cs` (`LegacyLock` → `<SWJOB_HOME>\.sw_lock`) and `swai.py` (`HOME` → `<LOCALAPPDATA>\SwJob\ai`).
 
 ## [v1.2.0] - 2026-12-26
 

@@ -4,7 +4,7 @@ A **SOLIDWORKS 2024** automation engine built for **professional mechanical desi
 
 Provides AI agents (Claude Code, Codex, Cursor) with offline assembly indexing, isolated trial-fits, interference root-cause attribution, fully defined parametric modeling, GB engineering drawings, and material-sorted fabrication packs.
 
-[Download v1.2.0](https://github.com/songchengtie/solidworks-agent/releases/download/v1.2.0/solidworks-agent-v1.2.0-win-x64.zip) · [中文首页](README.md) · [中文指南](README.zh-CN.md) · [Benchmarks](docs/assembly-performance.zh-CN.md) · [Report an issue](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md)
+[Download v1.2.1](https://github.com/songchengtie/solidworks-agent/releases/download/v1.2.1/solidworks-agent-v1.2.1-win-x64.zip) · [中文首页](README.md) · [中文指南](README.zh-CN.md) · [Benchmarks](docs/assembly-performance.zh-CN.md) · [Report an issue](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md)
 
 <table>
   <tr>

@@ -1,13 +1,13 @@
 # SolidWorks Agent 中文使用指南
 
-[项目首页](README.md) · [下载 v1.2.0](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.2.0) · [English](README.en.md) · [报告问题](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md)
+[项目首页](README.md) · [下载 v1.2.1](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.2.1) · [English](README.en.md) · [报告问题](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md)
 
 这里用一套叫 `Robot.SLDASM` 的总装演示。没开 SolidWorks 也可以先跑[首页的离线复核示例](README.md#快速开始)，只需要 Python 3.12。要操作自己的模型，按下面的步骤准备环境。
 
 ## 安装和检查
 
 1. 在 Windows x64 上安装 SOLIDWORKS 2024 和 Python 3.12，保留 Python 的 `py` 启动器。
-2. 下载 Release 附件 `solidworks-agent-v1.2.0-win-x64.zip`，解压到例如 `C:\Tools\solidworks-agent`。预编译包里有 `app\bin\swjob.exe`，GitHub 自动生成的 Source code 压缩包需要[自己编译](CONTRIBUTING.md)。
+2. 下载 Release 附件 `solidworks-agent-v1.2.1-win-x64.zip`，解压到例如 `C:\Tools\solidworks-agent`。预编译包里有 `app\bin\swjob.exe`，GitHub 自动生成的 Source code 压缩包需要[自己编译](CONTRIBUTING.md)。
 3. 在解压目录打开 PowerShell，运行下面三条命令。`.cmd` 入口指定了 `py -3.12`，有多个 Python 版本时也请用它安装依赖。
 
 ```powershell
@@ -16,12 +16,12 @@ py -3.12 -m pip install -r .\app\requirements.txt
 .\swjob.cmd doctor --json
 ```
 
-`sw_version` 应以 `32.` 开头，`inproc_ready` 应为 `true`。v1.2.0 包里的 `doctor` 仍会显示内部版本 `1.0.0`，反馈问题时请以压缩包名或 Git 提交号为准。
+`sw_version` 应以 `32.` 开头，`inproc_ready` 应为 `true`。v1.2.1 包里的 `doctor` 仍会显示内部版本 `1.0.0`，反馈问题时请以压缩包名或 Git 提交号为准。
 
 <details>
 <summary>首次采集时提示“锁占用或本机桥未就绪”</summary>
 
-先看 `doctor` 的 `lock_state`。`busy` 表示有任务占用，等它结束。全新安装有时显示 `absent`，表示尚未生成锁文件。v1.2.0 的装配采集入口只接受 `free`，可以在首次使用时运行下面的命令创建空文件。`CreateNew` 会保留已经存在的文件。
+先看 `doctor` 的 `lock_state`。`busy` 表示有任务占用，等它结束。全新安装有时显示 `absent`，表示尚未生成锁文件。v1.2.1 的装配采集入口只接受 `free`，可以在首次使用时运行下面的命令创建空文件。`CreateNew` 会保留已经存在的文件。
 
 ```powershell
 $check = .\swjob.cmd doctor --json | ConvertFrom-Json
@@ -69,7 +69,7 @@ $partId = Read-Host "输入上表中的实例 id"
 
 ## 查干涉和改动
 
-在模型改动前，先保存手头的工作并退出 SolidWorks。v1.2.0 的整装扫描要求 `doctor` 返回 `pids=[]` 且 `lock_state` 为 `free`。前两条命令分别做预检和实际扫描，第三条列出这个姿态下的静态干涉。
+在模型改动前，先保存手头的工作并退出 SolidWorks。v1.2.1 的整装扫描要求 `doctor` 返回 `pids=[]` 且 `lock_state` 为 `free`。前两条命令分别做预检和实际扫描，第三条列出这个姿态下的静态干涉。
 
 ```powershell
 .\swmodel.cmd asm scan robot01

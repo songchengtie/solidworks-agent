@@ -67,7 +67,7 @@ public static class Util {
     public static bool DevFast => Env("SWJOB_PROFILE")=="dev-fast" || Env("SWJOB_DEV_FAST")=="1";
     public static string Profile => DevFast ? "dev-fast" : "production";
     public static string Home => Path.GetFullPath(Env("SWJOB_HOME") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SwJob"));
-    public static string LegacyLock => Path.GetFullPath(Env("SWLIB_LOCK_FILE") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),@"orca\projects\sw建模学习\脚本\sw2024\.sw_lock"));
+    public static string LegacyLock => Path.GetFullPath(Env("SWLIB_LOCK_FILE") ?? Path.Combine(Home,".sw_lock"));
     public static string SwExe(){
         var key=(string)Registry.ClassesRoot.OpenSubKey(@"SldWorks.Application.32\CLSID")?.GetValue("");
         string cmd=(string)Registry.ClassesRoot.OpenSubKey(@"CLSID\"+key+@"\LocalServer32")?.GetValue("");

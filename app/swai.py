@@ -13,7 +13,7 @@ import catalog as papers
 import engine
 import snapshot as snap
 
-HOME = Path(os.environ.get("SWAI_HOME", r"D:\SwJob-v040"))
+HOME = Path(os.environ.get("SWAI_HOME", os.path.join(os.environ.get("LOCALAPPDATA", "."), "SwJob", "ai")))
 DB = Path(os.environ.get("SWAI_DB", HOME / "models.sqlite"))
 CAT = Path(os.environ.get("SWAI_CATALOG", HOME / "national.json"))
 
