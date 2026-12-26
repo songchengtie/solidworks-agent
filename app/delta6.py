@@ -84,13 +84,20 @@ def overlaps(a, b):
         for item in v.uncertain:
             excluded.add(tuple(sorted(v.nodes[k].name for k in item["ids"])))
     changed = []
+    missing = set()
+    incomplete = False
+    for v in (a,b):
+        absent = getattr(v,"missing_scan_poses",())
+        incomplete |= len(absent) != v.scan["missing_poses"]
+        missing.update(absent)
     for names in sorted(set(previous) | set(current)):
-        if names in excluded or any(k not in a.paths or k not in b.paths for k in names):
+        if (incomplete or names in excluded or not missing.isdisjoint(names)
+                or any(k not in a.paths or k not in b.paths for k in names)):
             excluded.add(names)
             continue
         old = previous.get(names, 0.0)
         new = current.get(names, 0.0)
-        if math.isclose(old, new, abs_tol=1e-6, rel_tol=1e-6):
+        if names in previous and names in current and math.isclose(old, new, abs_tol=1e-6, rel_tol=1e-6):
             continue
         changed.append(
             dict(
@@ -118,8 +125,79 @@ def overlaps(a, b):
         excluded_keys=len(excluded),
         changes=len(changed),
         counts=dict(Counter(it["change"] for it in changed)),
-        meaning="两次静态检测的报告差值。零代表未报告正交叠，有疑点或无法匹配的记录单独排除。",
+        meaning="两次静态检测的报告差值。零代表未报告正交叠，缺位姿、有疑点或无法匹配的记录单独排除。",
     ), changed
+
+
+def pair_changes(a, b):
+    """Compare local evidence only on the same paths and document/config pairs."""
+    from pairs6 import VOLUME_ABS_MM3, VOLUME_REL, equivalent
+
+    def index(v):
+        result = {}
+        for ids, row in v.pairs.items():
+            paths = tuple(sorted(v.nodes[i].name for i in ids))
+            ensure(paths not in result, "重复安装位对")
+            result[paths] = row
+        return result
+
+    def brief(row):
+        if row is None:
+            return None
+        data = {k: row[k] for k in (
+            "job", "status", "distance_mm", "overlap_mm3", "reasons", "failed_check",
+            "whole_scan", "conflicting_observations", "other_job", "additional_jobs"
+        ) if k in row}
+        if "local_evidence" in row:
+            data["local_evidence"] = brief(row["local_evidence"])
+        return data
+
+    before, after = index(a), index(b)
+    rows = []
+    counts = Counter()
+    for paths in sorted(before.keys() | after.keys()):
+        x, y = before.get(paths), after.get(paths)
+        distance = volume = same = None
+        if x is None or y is None:
+            change = "before_only" if y is None else "after_only"
+        elif any(a.nodes[a.paths[p]].doc != b.nodes[b.paths[p]].doc for p in paths):
+            change = "reference_changed"
+        else:
+            # The scan may have replaced a definite local result with an unknown.
+            left, right = (item.get("local_evidence", item) for item in (x, y))
+            same = equivalent(left, right) and equivalent(right, left)
+            counts["matching_status"] += left["status"] == right["status"]
+            counts["matching_readings"] += same
+            if "unknown" in (left["status"], right["status"]):
+                change = "unknown"
+            elif any("local_evidence" in item or item.get("whole_scan", {}).get("status") in
+                     ("review", "positive_but_conflicting_volume") for item in (x, y)):
+                change = "scan_review"
+            elif same:
+                counts["equivalent"] += 1
+                continue
+            else:
+                change = "changed"
+                distance = y["distance_mm"] - x["distance_mm"]
+                volume = y["overlap_mm3"] - x["overlap_mm3"]
+        counts[change] += 1
+        rows.append(dict(pair=paths, change=change, before=brief(x), after=brief(y),
+                         matching_readings=same, local_delta_mm=distance, local_delta_mm3=volume))
+    return dict(
+        before=len(before), after=len(after), both_measured=bool(before and after),
+        common=len(before.keys() & after.keys()),
+        before_scan=a.scan is not None, after_scan=b.scan is not None,
+        distance_abs_mm=geo.TOL, volume_abs_mm3=VOLUME_ABS_MM3, volume_relative=VOLUME_REL,
+        listed=len(rows),
+        **{key: counts[key] for key in (
+            "before_only", "after_only", "reference_changed", "unknown", "scan_review",
+            "equivalent", "changed", "matching_status", "matching_readings"
+        )},
+        meaning="按完整安装位路径对齐。单侧测过的配对不记零。matching_status 与 matching_readings 统计同引用的局部记录复现，"
+                "可包含两次相同的未知或争议。仅当局部均已判定且整装无已知冲突时计算局部差值（后减前）。"
+                "局部容差见 distance_abs_mm、volume_abs_mm3 和 volume_relative，体积满足绝对或相对任一项即可。"
+                "用 show=pairs 查看 listed 项，equivalent 对不展开。没有整装记录时只核局部。",
+    ), rows
 
 
 def compare(a, b, show="instances", offset=0, limit=8):
@@ -204,7 +282,10 @@ def compare(a, b, show="instances", offset=0, limit=8):
     references = reference_changes(a, b)
     cache_plan = invalidation_plan(a, b, rows, links, detail, changed, references)
     sections = {"instances": rows, "mates": links, "overlaps": changed, "references": references}
-    ensure(show in sections, "show 取 instances、mates、references 或 overlaps")
+    extra = {}
+    if show == "pairs" or (show == "instances" and (a.pairs or b.pairs)):
+        extra["pair_comparison"], sections["pairs"] = pair_changes(a, b)
+    ensure(show in sections, "show 取 instances、mates、references、overlaps 或 pairs")
     return b.result(
         before_job=a.meta["job"],
         before_snapshot=a.seed[:16],
@@ -217,6 +298,7 @@ def compare(a, b, show="instances", offset=0, limit=8):
         overlap_comparison=detail,
         cache_plan=cache_plan,
         show=show,
+        **extra,
         **page(sections[show], offset, limit),
         caveat="按完整实例路径、配合所有者和名称对齐。文件摘要变化不等于几何变化。重命名按移除和新增报告。配合比较涵盖状态、类型、参考件、特征名、直径和部分设置，不判拓扑等价。",
     )

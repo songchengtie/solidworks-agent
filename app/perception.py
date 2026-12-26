@@ -18,7 +18,13 @@ def pair_key(i, j):
 
 def compact(data):
     if isinstance(data, dict):
-        return {key: compact(v) for key, v in data.items()}
+        # A positive volume may be smaller than the display resolution.
+        # Keep it distinguishable from "no positive report" in pair and scan results.
+        return {
+            key: v if (isinstance(key, str) and key.endswith("_mm3") and isinstance(v, float)
+                       and v != 0 and round(v, 8) == 0) else compact(v)
+            for key, v in data.items()
+        }
     if isinstance(data, (list, tuple)):
         return [compact(v) for v in data]
     if isinstance(data, float):

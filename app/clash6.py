@@ -139,6 +139,7 @@ def apply_report(v, key, st, d):
     missing = scan.check_positions(
         {"context": {"instances": [v.nodes[i].row for i in v.instances]}}, report["components"]
     )
+    v.missing_scan_poses = frozenset(missing)
     flags = []
     good, unknown = scan.validated_hits(report, region_reasons=flags)
     v.regions = region_rows(v, report["hits"], flags)
@@ -178,6 +179,8 @@ def apply_report(v, key, st, d):
             continue
         v.clashes[ids] = dict(a=ids[0], b=ids[1], overlap_mm3=vol, job=key)
     for ids, r in list(v.pairs.items()):
+        if any(v.nodes[i].name in v.missing_scan_poses for i in ids):
+            unknown.append(dict(names=[v.nodes[i].name for i in ids], reasons=["missing_scan_pose"]))
         if r["status"] == "overlap" and ids not in v.clashes:
             if not any(set(item["names"]) == {v.nodes[i].name for i in ids} for item in unknown):
                 unknown.append(dict(names=[v.nodes[i].name for i in ids], reasons=["local_only_positive"]))

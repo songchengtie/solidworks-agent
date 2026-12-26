@@ -177,6 +177,15 @@ $partId = Read-Host "输入上表中的实例 id"
 - `region_summary` 按筛选后的所有页统计。看 `cross_regions` 与 `cross_pairs` 区分区域数和零件对数，`within_regions` 与 `within_instances` 表示实例内部区域数和涉及的实例数。没有跨件记录或任一跨件对有待核项时，`cross_pair_sum_mm3` 为空。它按对汇总，多件相交可能重复计入。
 - `centroid_mm` 为该区在装配坐标系下的形心，空值表示位置不可用。环形或凹形交叠的形心可能在实体外。独立核验时先查点是否在两件内部。两向 STEP 求交输出均为有效实体也可能漏掉交叠区。
 
+### 比较两个快照的配对测量
+
+`swmodel.cmd asm diff BEFORE AFTER --show pairs --limit 8` 或只读 MCP `assembly_diff(before, after, show="pairs")`。按两端完整安装位路径对齐，路径相同还要核对引用文件和配置。只比已登记的静态测量，未采集的对不推断结果。
+
+- 任一快照有配对测量时，默认实例页附 `pair_comparison`，用 `--show pairs` 查看 `listed` 条配对明细。实例页的 `total` 仍统计变化的实例数，配对页的 `total` 统计待看的配对数。
+- `pair_comparison` 统计所有页。单边有记录、引用变更、局部未知、整装争议、等价和变化互斥计数。等价对省略明细。局部读数明确且没有已知整装争议时才列变化量，按后减前计算。未做整装检测时只比较局部，见 `before_scan`、`after_scan`。
+- `matching_status` 和 `matching_readings` 统计同引用局部状态一致和读数在容差内复现的对数，可能包括两次都未知或与整装冲突的对。局部距离绝对容差 0.0001 mm，体积绝对容差 0.000001 mm³ 或相对容差 0.000001。读取原始值后比较，显示小数位数不参与判定。查 `before`、`after` 的来源和具体原因，不能据此通过装配验收。
+- `--show overlaps` 单独比较两次整装报告。缺少位姿或有疑点的配对排除。零代表这次未报告正交叠，微小正报告的新增或消失仍列出。两次均为正值时才用体积容差过滤。
+
 ### 一次启动采集整装干涉、外形和配对
 
 对已重建、尚未登记整装干涉或外形的快照，可用一次 SolidWorks 会话顺序执行 `clash`、`shape` 和可选的 `pairs`。在同一个快照内查实例 ID。先看只读计划，再执行，并保留原命令供复核。

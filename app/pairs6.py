@@ -9,6 +9,9 @@ from atlas import page
 from perception import pair_key
 import spatial as geo
 
+VOLUME_ABS_MM3 = 1e-6
+VOLUME_REL = 1e-6
+
 
 def positive(values):
     return isinstance(values, list) and all(
@@ -287,20 +290,20 @@ def equivalent(x, y):
                 if field == "closest_mm":
                     if abs(a - b) > geo.TOL:
                         return False
-                elif not math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-6):
+                elif not math.isclose(a, b, rel_tol=VOLUME_REL, abs_tol=VOLUME_ABS_MM3):
                     return False
         left, right = x.get("failed_check", {}), y.get("failed_check", {})
         if any(left.get(k) != right.get(k) for k in ("reason", "interference", "boolean_status")):
             return False
         for name in ("interference_sum_mm3", "boolean_sum_mm3"):
             a, b = left.get(name), right.get(name)
-            if a != b and (a is None or b is None or not math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-6)):
+            if a != b and (a is None or b is None or not math.isclose(a, b, rel_tol=VOLUME_REL, abs_tol=VOLUME_ABS_MM3)):
                 return False
         return x.get("reasons") == y.get("reasons") and (
             (dx is None and dy is None) or (dx is not None and dy is not None and abs(dx - dy) <= geo.TOL)
         )
     return (
-        math.isclose(x["overlap_mm3"], y["overlap_mm3"], rel_tol=1e-6, abs_tol=1e-6)
+        math.isclose(x["overlap_mm3"], y["overlap_mm3"], rel_tol=VOLUME_REL, abs_tol=VOLUME_ABS_MM3)
         and abs(x["distance_mm"] - y["distance_mm"]) <= geo.TOL
     )
 
