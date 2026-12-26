@@ -8,6 +8,62 @@ from incremental6 import invalidation_plan, scan_cad_hashes, source_delta
 
 
 class SourceInventoryTests(unittest.TestCase):
+    def test_distinct_casefold_siblings_remain_distinct(self):
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("mass.SLDPRT", "maß.SLDPRT"):
+                (root / name).write_bytes(b"part")
+            base = scan_cad_hashes(root)
+            self.assertEqual(len(base), 2)
+            self.assertEqual(source_delta(base, root)["unchanged_files"], 2)
+            for name in base:
+                with self.subTest(name=name):
+                    (root / name).write_bytes(b"edit")
+                    delta = source_delta(base, root)
+                    self.assertEqual(delta["mode"], "incremental_reread")
+                    self.assertEqual(delta["changed_files"], [name])
+                    self.assertEqual(delta["unchanged_files"], 1)
+                    (root / name).write_bytes(b"part")
+
+    def test_remove_casefold_sibling_and_rename_with_identical_bytes(self):
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first, second = "mass.SLDPRT", "maß.SLDPRT"
+            (root / second).write_bytes(b"same")
+            digest = scan_cad_hashes(root)[second]
+            renamed = source_delta({first: digest}, root)
+            self.assertEqual(renamed["mode"], "incremental_reread")
+            self.assertEqual((renamed["added_files"], renamed["removed_files"]), ([second], [first]))
+            dropped = source_delta({first: digest, second: digest}, root)
+            self.assertEqual(dropped["removed_files"], [first])
+            self.assertEqual(dropped["unchanged_files"], 1)
+
+    def test_extension_only_name_is_in_native_inventory(self):
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".STEP").write_bytes(b"input")
+            self.assertEqual(source_delta({}, root)["added_files"], [".STEP"])
+            base = scan_cad_hashes(root)
+            self.assertEqual(source_delta({".STEP": base[".STEP"].upper()}, root)["mode"], "reuse_unchanged")
+
+    def test_exact_relative_spelling_matches_native_verification(self):
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "Sub").mkdir()
+            (root / "Sub" / "part.SLDPRT").write_bytes(b"unchanged")
+            digest = scan_cad_hashes(root)["Sub/part.SLDPRT"]
+            change = source_delta({"sub/part.SLDPRT": digest}, root)
+            self.assertEqual(change["removed_files"], ["sub/part.SLDPRT"])
+            self.assertEqual(change["added_files"], ["Sub/part.SLDPRT"])
+
     @unittest.skipUnless(sys.platform == "win32", "Windows directory junction")
     def test_junction_does_not_add_external_cad(self):
         import _winapi

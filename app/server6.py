@@ -170,6 +170,7 @@ def assembly_invalidate(before: str, after: str) -> dict[str, Any]:
         "changed_reference_features": result["changed_reference_features"],
         "overlap_changes": result["overlap_comparison"].get("changes", 0),
         "overlap_comparison": result["overlap_comparison"],
+        **({"pair_comparison": result["pair_comparison"]} if "pair_comparison" in result else {}),
         "cache_plan": result["cache_plan"],
     }
 

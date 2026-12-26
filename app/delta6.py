@@ -70,7 +70,8 @@ def reference_changes(a, b):
 
 def overlaps(a, b):
     if not a.scan or not b.scan:
-        return {"both_measured": False, "meaning": "两份快照均需登记整装检测"}, []
+        return dict(both_measured=False, before_measured=bool(a.scan), after_measured=bool(b.scan),
+                    meaning="两份快照均需登记整装检测"), []
 
     def mapped(v):
         return {
@@ -280,11 +281,15 @@ def compare(a, b, show="instances", offset=0, limit=8):
             )
     detail, changed = overlaps(a, b)
     references = reference_changes(a, b)
-    cache_plan = invalidation_plan(a, b, rows, links, detail, changed, references)
     sections = {"instances": rows, "mates": links, "overlaps": changed, "references": references}
     extra = {}
-    if show == "pairs" or (show == "instances" and (a.pairs or b.pairs)):
-        extra["pair_comparison"], sections["pairs"] = pair_changes(a, b)
+    pair_stats = None
+    # Evidence reuse cannot depend on which page the user is viewing.
+    if show == "pairs" or a.pairs or b.pairs:
+        pair_stats, sections["pairs"] = pair_changes(a, b)
+        if show in ("pairs", "instances"):
+            extra["pair_comparison"] = pair_stats
+    cache_plan = invalidation_plan(a, b, rows, links, detail, changed, references, pair_stats=pair_stats)
     ensure(show in sections, "show 取 instances、mates、references、overlaps 或 pairs")
     return b.result(
         before_job=a.meta["job"],

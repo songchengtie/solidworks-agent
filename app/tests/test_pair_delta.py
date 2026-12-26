@@ -171,6 +171,53 @@ class PairDelta(unittest.TestCase):
         self.assertFalse(doc["pair_comparison"]["both_measured"])
         self.assertNotIn("pair_comparison", delta6.compare(self.a, self.b, "mates"))
 
+    def test_unknown_is_not_reusable_as_a_measured_result(self):
+        a, b = self.a, self.b
+        for side in (a, b):
+            add(side, A, B, "unknown", None, None)
+        plans = [
+            delta6.compare(a, b, tab)["cache_plan"]
+            for tab in ("instances", "pairs", "overlaps", "mates", "references")
+        ]
+        self.assertTrue(all(x == plans[0] for x in plans))
+        self.assertEqual(plans[0]["mode"], "invalidate_affected")
+        self.assertEqual(plans[0]["invalidated"], ["pairs"])
+        self.assertEqual(plans[0]["reasons"], ["pair_unknown"])
+        self.assertFalse(plans[0]["affected_documents"])
+        self.assertEqual(len(plans[0]["reusable_documents"]), len(a.docs))
+        with patch.object(server6, "opened", side_effect=[a, b]):
+            doc = server6.assembly_invalidate("a", "b")
+        self.assertEqual(doc["pair_comparison"]["unknown"], 1)
+        self.assertEqual(doc["cache_plan"], plans[0])
+
+    def test_known_change_and_coverage_preserve_document_cache(self):
+        a, b = self.a, self.b
+        add(a, A, B)
+        for x, y in ((a, b), (b, a)):
+            info = delta6.compare(x, y)["cache_plan"]
+            self.assertEqual(info["invalidated"], ["pairs"])
+            self.assertEqual(info["reasons"], ["pair_coverage_changed"])
+        add(b, A, B, distance=1.0000002)
+        self.assertEqual(delta6.compare(a, b)["cache_plan"]["mode"], "reuse_unchanged")
+        add(b, A, B, distance=1.5)
+        diff = delta6.compare(a, b)["cache_plan"]
+        self.assertEqual(diff["invalidated"], ["pairs"])
+        self.assertEqual(diff["reasons"], ["pair_changes"])
+
+    def test_scan_coverage_and_dispute_are_not_reusable(self):
+        a, b = self.a, self.b
+        a.scan = {"missing_poses": 0}
+        for x, y in ((a, b), (b, a)):
+            plan = delta6.compare(x, y)["cache_plan"]
+            self.assertEqual(plan["invalidated"], ["clashes"])
+            self.assertEqual(plan["reasons"], ["overlap_coverage_changed"])
+        b.scan = {"missing_poses": 0}
+        add(a, A, B, "overlap", 0, 3.0, "positive_but_conflicting_volume")
+        add(b, A, B, "overlap", 0, 3.0, "overlap")
+        plan = delta6.compare(a, b)["cache_plan"]
+        self.assertEqual(plan["invalidated"], ["pairs", "clashes"])
+        self.assertEqual(plan["reasons"], ["pair_scan_review"])
+
     def test_unmeasured_and_changed_status(self):
         a, b = self.a, self.b
         meta, rows = delta6.pair_changes(a, b)
