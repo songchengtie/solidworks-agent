@@ -1,6 +1,6 @@
 # SolidWorks Agent
 
-Built firsthand by a **ROBOCON mechanical lead** for **professional mechanical design—especially massive assemblies** in **SOLIDWORKS 2024**.
+A **SOLIDWORKS 2024** automation engine built for **professional mechanical design—especially massive assemblies**.
 
 Provides AI agents (Claude Code, Codex, Cursor) with offline assembly indexing, isolated trial-fits, interference root-cause attribution, fully defined parametric modeling, GB engineering drawings, and material-sorted fabrication packs.
 
