@@ -393,6 +393,67 @@ public sealed partial class Batch {
             foreach(var c in hidden)try{c.Visible=1;}catch{}
         }
     }
+    // Export success does not imply that every native occurrence became a
+    // STEP solid. Preserve visibility and mixed geometry as review evidence.
+    // BOM mass belongs to the standalone configuration. Assembly operations
+    // can make occurrences of a single configuration physically different.
+    static D InstalledVolume(D row,IBody2[] bodies){
+        var item=new D{{"instance",row["instance"]},{"file",row["file"]},{"config",row["config"]},
+                       {"volume_mm3",null}};
+        if(bodies.Length==0)return item;
+        try{
+            double sum=0;
+            foreach(var body in bodies){
+                var v=Numbers(body.GetMassProperties(1));
+                if(v.Length<4||!(v[3]>0)||!FiniteExtent(v[3]))return item;
+                sum+=v[3]*1e9;
+            }
+            if(FiniteExtent(sum))item["volume_mm3"]=sum;
+        }catch(Exception e)when(OptionalRead(e)){item["error"]=Err(e);}
+        return item;
+    }
+    D StepInputScope(IAssemblyDoc assembly,bool compareParts){
+        var installed=compareParts?new List<D>():null;
+        int inspected=0,solids=0,sheets=0,hidden=0,suppressed=0,unread=0;
+        var review=new List<D>();
+        object[] components;
+        try{components=Values(assembly.GetComponents(false));}
+        catch(Exception e)when(OptionalRead(e)){
+            unread++;review.Add(new D{{"error",Err(e)}});components=Array.Empty<object>();
+        }
+        int index=0;
+        foreach(IComponent2 component in components){
+            if(index++%32==0)C.CancelPoint();
+            var row=new D();
+            try{
+                row["instance"]=component.Name2;
+                if(component.GetSuppression2()==0){suppressed++;continue;}
+                var model=component.GetModelDoc2();
+                if(model is IAssemblyDoc)continue;
+                if(!(model is IPartDoc))throw new InvalidOperationException("Part not resolved");
+                row["file"]=Path.GetFileName(component.GetPathName());
+                row["config"]=component.ReferencedConfiguration;
+                bool invisible=component.IsHidden(false);
+                row["hidden"]=invisible;
+                var bodies=Values(component.GetBodies3(0,out object _)).Cast<IBody2>().ToArray();
+                var surfaces=Values(component.GetBodies3(1,out object _)).Cast<IBody2>().ToArray();
+                int visible=bodies.Count(b=>b.Visible);
+                int visibleSheets=surfaces.Count(b=>b.Visible);
+                if(compareParts)installed.Add(InstalledVolume(row,bodies));
+                solids+=bodies.Length;sheets+=surfaces.Length;inspected++;
+                if(invisible)hidden++;
+                if(invisible||bodies.Length==0||visible!=bodies.Length||surfaces.Length>0){
+                    row["solids"]=bodies.Length;row["sheets"]=surfaces.Length;
+                    row["visible_solids"]=visible;row["visible_sheets"]=visibleSheets;
+                    review.Add(row);
+                }
+            }catch(Exception e)when(OptionalRead(e)){
+                unread++;row["error"]=Err(e);review.Add(row);
+            }
+        }
+        return new D{{"inspected_parts",inspected},{"solid_bodies",solids},{"sheet_bodies",sheets},
+                     {"hidden_parts",hidden},{"suppressed",suppressed},{"unread",unread},{"review",review},{"installed",installed}};
+    }
     object Export(D s){
         string file=s.S("file");
         bool isAsm=file.EndsWith(".sldasm",StringComparison.OrdinalIgnoreCase);
@@ -432,7 +493,10 @@ public sealed partial class Batch {
                 if(low=="bom"){bom=ReadBom(doc);continue;}
                 string ext=low=="step"?".STEP":low=="stl"?".STL":low=="dxf"?".DXF":".PDF";
                 C.Report("export.file",new{file,format=low});
-                exported.Add(ExportSingleFile(doc,stem,ext,exportDir,copyDir,stripDxf));
+                var scope=low=="step"&&doc is IAssemblyDoc root?StepInputScope(root,formats.Contains("bom",CI)):null;
+                var item=ExportSingleFile(doc,stem,ext,exportDir,copyDir,stripDxf);
+                if(scope!=null)item["step_input"]=scope;
+                exported.Add(item);
             }
             foreach(var v in viewItems){
                 C.CancelPoint();

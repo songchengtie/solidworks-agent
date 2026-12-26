@@ -130,7 +130,16 @@ def rotation(
     return read(resolve_rotation, job, component, axis_mate, degrees, result_job)
 
 
-TOOLS = (jobs, facets, catalog, find, inspect_doc, checks, mates, exact, trial_plan, rotation)
+def step_check(job: str, step: int = 1, file: str = "", limit: int = 8,
+               offset: int = 0) -> dict[str, Any]:
+    """复读只读 export 任务中的 STEP，检查遗漏实体、开壳与原生体积。有 BOM 时按名称复核数量和单件体积。file 填导出文件名，默认检查顶层。不会启动 SW。"""
+    import stepcheck
+
+    engine.window(limit, offset)
+    return stepcheck.check(job, step, file, limit, offset)
+
+
+TOOLS = (jobs, facets, catalog, step_check, find, inspect_doc, checks, mates, exact, trial_plan, rotation)
 
 
 def page_png(paper, page, width):
@@ -166,7 +175,7 @@ class Parser(argparse.ArgumentParser):
         raise ValueError(message)
 
 
-def main():
+def main(argv=None):
     parser = Parser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--db", type=Path, default=DB)
     parser.add_argument("--catalog", type=Path, default=CAT)
@@ -202,7 +211,7 @@ def main():
     p.add_argument("page", type=int)
     p.add_argument("out", type=Path)
     p.add_argument("--width", type=int, default=1400)
-    args = vars(parser.parse_args())
+    args = vars(parser.parse_args(argv))
     globals()["DB"] = args.pop("db")
     globals()["CAT"] = args.pop("catalog")
     action = args.pop("action")
