@@ -33,12 +33,20 @@ def _measure(shape):
     free = sum(1 for _ in _entities(shape, TopAbs_FACE, TopAbs_SOLID))
     shells = list(_entities(shape, TopAbs_SHELL, TopAbs_SOLID))
     opened = sum(not BRep_Tool.IsClosed_s(s) for s in shells)
+    # A single adaptive quadrature setting can move a small curved part
+    # across the acceptance boundary. Keep both estimates, never average.
     volumes = []
+    refined = []
     for body in _entities(shape, TopAbs_SOLID):
-        prop = GProp_GProps()
-        BRepGProp.VolumeProperties_s(body, prop, 1e-8, True, False)
-        v = prop.Mass()
-        volumes.append(v if math.isfinite(v) and v > 0 else None)
+        for eps, target in ((1e-8, volumes), (1e-12, refined)):
+            prop = GProp_GProps()
+            error = BRepGProp.VolumeProperties_s(body, prop, eps, True, False)
+            v = prop.Mass()
+            target.append(
+                v
+                if math.isfinite(error) and error >= 0 and math.isfinite(v) and v > 0
+                else None
+            )
     issues = []
     if not valid:
         issues.append("invalid_shape")
@@ -48,8 +56,10 @@ def _measure(shape):
         issues.append("faces_outside_solids")
     if opened:
         issues.append("open_shell")
-    if None in volumes:
+    if None in volumes or None in refined:
         issues.append("invalid_volume")
+    if any(volume_agrees(a, b) is False for a, b in zip(volumes, refined, strict=True)):
+        issues.append("integration_sensitive")
     return dict(
         solids=len(volumes),
         free_faces=free,
@@ -58,6 +68,7 @@ def _measure(shape):
         valid_shape=valid,
         issues=issues,
         measured_mm3=math.fsum(volumes) if volumes and None not in volumes else None,
+        refined_mm3=math.fsum(refined) if refined and None not in refined else None,
     )
 
 
@@ -144,6 +155,16 @@ def volume_agrees(actual, reference):
     return math.isclose(actual, reference, rel_tol=VOLUME_REL, abs_tol=VOLUME_ABS)
 
 
+def sensitive(primary, refined, reference):
+    if primary is None:
+        return False
+    return (
+        refined is None
+        or not volume_agrees(primary, refined)
+        or volume_agrees(primary, reference) != volume_agrees(refined, reference)
+    )
+
+
 def compare_bom(rows, bom):
     """Match exact file stems or stem_configuration, never guess by volume."""
     from collections import Counter, defaultdict
@@ -212,7 +233,11 @@ def compare_bom(rows, bom):
                 volume = None
             measured = row["measured_mm3"]
             agrees = volume_agrees(measured, volume)
-            if agrees is None:
+            refined = row.get("refined_mm3", measured)
+            if sensitive(measured, refined, volume):
+                agrees = None
+                flags.append("bom_integration_sensitive")
+            elif agrees is None:
                 flags.append("bom_volume_unknown")
             elif not agrees:
                 flags.append("bom_volume_disagreement")
@@ -250,6 +275,9 @@ def compare_bom(rows, bom):
         ),
         volume_disagreements=sum(
             r["bom"].get("volume_agrees") is False for r in compared
+        ),
+        integration_sensitive=sum(
+            "bom_integration_sensitive" in r["bom_issues"] for r in compared
         ),
         review_occurrences=flagged,
         missing_rows=len(missing),
@@ -363,6 +391,7 @@ def compare_installed(rows, scope):
         step = actual.get(key, [])
         volumes = [r.get("volume_mm3") for r in refs]
         measured = [r["measured_mm3"] for r in step]
+        refined = [r.get("refined_mm3", r["measured_mm3"]) for r in step]
         complete = all(map(known, volumes))
         issues = []
         high = None
@@ -379,6 +408,7 @@ def compare_installed(rows, scope):
             or len(step) != len(refs)
             or not complete
             or not all(map(known, measured))
+            or not all(map(known, refined))
             or any(
                 r["issues"] or "bom_quantity_unknown" in r["bom_issues"] for r in step
             )
@@ -386,12 +416,18 @@ def compare_installed(rows, scope):
             unknown += 1
             issues.append("installed_unknown")
         else:
-            checked += len(step)
-            pairs = list(zip(sorted(measured), sorted(volumes), strict=True))
-            high = max(abs(a - b) for a, b in pairs)
-            if any(not volume_agrees(a, b) for a, b in pairs):
-                disagreements += 1
-                issues.append("installed_volume_disagreement")
+            triples = list(
+                zip(sorted(measured), sorted(refined), sorted(volumes), strict=True)
+            )
+            if any(sensitive(a, b, ref) for a, b, ref in triples):
+                unknown += 1
+                issues.append("integration_sensitive")
+            else:
+                checked += len(step)
+                high = max(abs(a - ref) for a, _, ref in triples)
+                if any(not volume_agrees(a, ref) for a, _, ref in triples):
+                    disagreements += 1
+                    issues.append("installed_volume_disagreement")
         if issues:
             problems.append(
                 dict(
@@ -433,6 +469,13 @@ def summarize(rows, reference, warnings, limit=8, offset=0, bom=None, step_input
     flagged = details + groups + list(_review_rows(rows)) + missing
     usable = [r["measured_mm3"] for r in rows if r["measured_mm3"] is not None]
     measured = math.fsum(usable) if usable else None
+    second = [
+        r.get("refined_mm3", r["measured_mm3"])
+        for r in rows
+        if r["measured_mm3"] is not None
+    ]
+    refined = math.fsum(second) if second and None not in second else None
+    has_recheck = any("refined_mm3" in r for r in rows)
     known = reference is not None
     if known:
         ensure(
@@ -443,6 +486,9 @@ def summarize(rows, reference, warnings, limit=8, offset=0, bom=None, step_input
         )
     consistent = volume_agrees(measured, reference)
     issues = []
+    if sensitive(measured, refined, reference):
+        consistent = None
+        issues.append("integration_sensitive")
     if warnings:
         issues.append("export_warning")
     if any(r["issues"] for r in rows):
@@ -468,6 +514,7 @@ def summarize(rows, reference, warnings, limit=8, offset=0, bom=None, step_input
         review=flagged[offset : offset + limit],
         measured_occurrences=len(usable),
         measured_solid_mm3=measured,
+        refined_solid_mm3=refined if has_recheck else None,
         reported_mm3=reference,
         delta_mm3=measured - reference if consistent is not None else None,
         volume_agrees=consistent,
@@ -583,6 +630,6 @@ def check(job, step, file, limit=8, offset=0):
         export_warnings=link["warnings"],
         cad_release="not_assessed",
         source_checked_now=False,
-        scope="只读工位导出的 STEP。按安装次数累加可计实体体积，游离面及开壳需复核。不能据此确认装配完整性、配合、草图或下游可用性。",
+        scope="只读工位导出的 STEP。按安装次数累加可计实体体积。两档积分若改变容差判定或彼此超差，保留待核。游离面及开壳需复核。不能据此确认装配完整性、配合、草图或下游可用性。",
         **result,
     )

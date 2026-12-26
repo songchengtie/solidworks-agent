@@ -22,6 +22,63 @@ def leaf(volume=25, issues=()):
 
 
 class StepTests(unittest.TestCase):
+    def test_volume_cutoff_must_be_stable(self):
+        # Both values differ by less than the comparison tolerance, but the
+        # verdict against the independent CAD volume changes with integration.
+        for first, second in ((100.008, 100.013), (100.013, 100.008)):
+            r = stepcheck.summarize([dict(leaf(first), refined_mm3=second)], 100, 0)
+            self.assertEqual(r["status"], "review")
+            self.assertIn("integration_sensitive", r["issues"])
+            self.assertIsNone(r["volume_agrees"])
+            self.assertEqual(r["refined_solid_mm3"], second)
+            self.assertEqual(r["measured_solid_mm3"], first)
+        for first, second, expected in (
+            (100.008, 100.009, True),
+            (100.015, 100.013, False),
+        ):
+            r = stepcheck.summarize([dict(leaf(first), refined_mm3=second)], 100, 0)
+            self.assertIs(r["volume_agrees"], expected)
+            self.assertNotIn("integration_sensitive", r["issues"])
+
+    def test_integration_cancellation_in_bom_and_installed(self):
+        part = dict(file="spring.sldprt", config="A", volume_mm3=100, count=2)
+        bom = dict(unique_parts=1, part_instances=2, items=[part])
+        rows = [
+            dict(leaf(100 + d * 0.008), name="spring", refined_mm3=100 + d * 0.013)
+            for d in (1, -1)
+        ]
+        scope = dict(
+            inspected_parts=2,
+            solid_bodies=2,
+            sheet_bodies=0,
+            hidden_parts=0,
+            suppressed=0,
+            unread=0,
+            review=[],
+            installed=[part, part],
+        )
+        r = stepcheck.summarize(rows, 200, 0, bom=bom, step_input=scope)
+        self.assertTrue(r["volume_agrees"])
+        self.assertEqual(r["status"], "review")
+        self.assertEqual(r["bom"]["integration_sensitive"], 2)
+        self.assertEqual(r["bom"]["checked_volumes"], 0)
+        self.assertEqual(r["bom"]["volume_disagreements"], 0)
+        self.assertEqual(r["installed"]["unknown_groups"], 1)
+        self.assertEqual(r["installed"]["checked_occurrences"], 0)
+        self.assertIn("integration_sensitive", r["review"][0]["issues"])
+        self.assertIn("bom_integration_sensitive", r["review"][1]["bom_issues"])
+        self.assertIsNone(r["review"][1]["bom"]["volume_agrees"])
+
+    def test_missing_recheck_cannot_confirm_primary(self):
+        r = stepcheck.summarize([dict(leaf(100), refined_mm3=None)], 100, 0)
+        self.assertEqual(r["status"], "review")
+        self.assertIsNone(r["volume_agrees"])
+        self.assertIsNone(r["refined_solid_mm3"])
+        self.assertIn("integration_sensitive", r["issues"])
+        r = stepcheck.summarize([dict(leaf(100), refined_mm3=100.02)], None, 0)
+        self.assertEqual(r["status"], "review")
+        self.assertIsNone(r["volume_agrees"])
+
     def test_partial_and_missing_solids(self):
         open_face = leaf(None, ["no_solid", "open_shell"])
         result = stepcheck.summarize([leaf(), open_face], 30, 0)
