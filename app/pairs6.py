@@ -3,6 +3,7 @@
 import math
 
 import records6 as db
+import geometry6
 from records6 import snap, ensure, Job, sha, encode
 from atlas import page
 from perception import pair_key
@@ -15,11 +16,33 @@ def positive(values):
     )
 
 
+def failed_check(index, hit, reason):
+    """Expose the failed operation without promoting an empty result to zero volume."""
+    code = hit.get("boolean_status")
+    x, y = hit.get("intersection_mm3"), hit.get("boolean_mm3")
+    report = dict(
+        check_index=index,
+        reason=reason,
+        interference=hit.get("hit") if type(hit.get("hit")) is bool else None,
+        boolean_status=code if type(code) is int else None,
+        interference_sum_mm3=sum(x) if x and positive(x) else None,
+        boolean_sum_mm3=sum(y) if y and positive(y) else None,
+    )
+    if report["boolean_status"] == 547:
+        report["error_name"] = "swBodyOperationNonManifold"
+        report["note"] = "临时实体求交返回非流形错误。无法据此判断原零件是否有缺陷。"
+    elif reason == "volume_disagreement":
+        report["note"] = "干涉检测和布尔求交的体积不一致。两项仅列原始读数。"
+    return report
+
+
 def solid_pair(row, a, b, key, rebuilt):
     result = dict(a=a.id, b=b.id, job=key, status="unknown", overlap_mm3=None, distance_mm=None)
     reasons = []
     counts = row.get("body_counts")
-    checks = row.get("checks") or []
+    checks = row.get("checks")
+    if not isinstance(checks, list) or not all(isinstance(item, dict) for item in checks):
+        checks = []
     if not rebuilt:
         reasons.append("rebuild_failed")
     if not a.resolved or not b.resolved:
@@ -29,30 +52,37 @@ def solid_pair(row, a, b, key, rebuilt):
     if "pair_error" in row:
         reasons.append("pair_error")
     if (
-        counts != [a.space.get("solids"), b.space.get("solids")]
+        not isinstance(counts, list)
+        or counts != [a.space.get("solids"), b.space.get("solids")]
+        or any(type(n) is not int or n < 1 for n in counts)
         or not checks
         or len(checks) != math.prod(counts)
     ):
         reasons.append("body_count")
     total = 0.0
     empty_hit = False
-    for hit in checks:
+    for index, hit in enumerate(checks):
         x, y = hit.get("intersection_mm3"), hit.get("boolean_mm3")
-        if hit.get("hit") is True and x == [] and y == [] and hit.get("boolean_status") == 0:
+        success = type(hit.get("boolean_status")) is int and hit["boolean_status"] == 0
+        if hit.get("hit") is True and x == [] and y == [] and success:
             empty_hit = True
             reasons.append("hit_without_solid")
+            if "failed_check" not in result:
+                result["failed_check"] = failed_check(index, hit, reasons[-1])
             continue
         if (
             not positive(x)
             or not positive(y)
-            or hit.get("boolean_status") != 0
+            or not success
             or hit.get("hit") is not bool(x)
             or bool(x) != bool(y)
         ):
             reasons.append("boolean_status")
+            result["failed_check"] = failed_check(index, hit, reasons[-1])
             break
         if not math.isclose(sum(x), sum(y), abs_tol=1e-6, rel_tol=1e-6):
             reasons.append("volume_disagreement")
+            result["failed_check"] = failed_check(index, hit, reasons[-1])
             break
         total += sum(x)
     d = row.get("distance_mm")
@@ -111,7 +141,7 @@ def solid_pair(row, a, b, key, rebuilt):
             )
         ):
             result.update(distance_mm=d, point_a_mm=p, point_b_mm=q)
-        if empty_hit and result.get("distance_mm") is not None and d <= geo.TOL:
+        if empty_hit and set(reasons) == {"hit_without_solid"} and result.get("distance_mm") is not None and d <= geo.TOL:
             spans = geo.signed_overlap(a.box, b.box)
             result["box_span_overlap_mm"] = spans
             result["note"] = (
@@ -141,19 +171,18 @@ def check_report(v, key, expected, inputs, sw):
     db.sealed(st)
     ensure(snap.load(st, d, "input.json") == inputs == snap.load(st, d, "output.json"), "装配源文件不一致")
     req = snap.load(st, d, "request.json")
-    report = snap.load(st, d, "pairs-1.json")
+    step, name = geometry6.select(st, req, "pairs", v.file, v.config)
+    report = snap.load(st, d, name)
+    ensure(req["id"] == key, "配对步骤不一致")
     ensure(
-        req["id"] == key and len(req["steps"]) == 1 and req["steps"][0]["op"] == "pairs", "配对步骤不一致"
-    )
-    ensure(
-        report["file"] == v.file == req["steps"][0]["file"]
-        and report["config"] == v.config == req["steps"][0]["config"]
+        report["file"] == v.file == step["file"]
+        and report["config"] == v.config == step["config"]
         and report["saved"] is False
         and report["coincidence"] is False,
         "配置、文档、选项或保存状态不一致",
     )
     data = report["rows"]
-    ensure([dict(a=x["a"], b=x["b"]) for x in data] == req["steps"][0]["pairs"], "配对结果与清单不符")
+    ensure([dict(a=x["a"], b=x["b"]) for x in data] == step["pairs"], "配对结果与清单不符")
     sample = {"context": {"instances": [v.nodes[i].row for i in v.instances]}}
     skipped = check_positions(sample, report["components"])
     out = {}
@@ -175,7 +204,7 @@ def check_report(v, key, expected, inputs, sw):
 
 
 def attach(v, key, expected, inputs, sw):
-    reg = db.unjson((db.HOME / "pairs" / v.meta["job"] / (key + ".json")).read_bytes())
+    reg = db.unjson(db.evidence_link(v.meta["job"], "pairs", key).read_bytes())
     ensure(reg == dict(job=key, state_sha=expected, trace_sha=v.seed), "配对记录变更")
     rows = check_report(v, key, expected, inputs, sw)
     for k, item in rows.items():
@@ -199,6 +228,13 @@ def equivalent(x, y):
         return False
     if x["status"] == "unknown":
         dx, dy = x.get("distance_mm"), y.get("distance_mm")
+        left, right = x.get("failed_check", {}), y.get("failed_check", {})
+        if any(left.get(k) != right.get(k) for k in ("reason", "interference", "boolean_status")):
+            return False
+        for name in ("interference_sum_mm3", "boolean_sum_mm3"):
+            a, b = left.get(name), right.get(name)
+            if a != b and (a is None or b is None or not math.isclose(a, b, rel_tol=1e-6, abs_tol=1e-6)):
+                return False
         return x.get("reasons") == y.get("reasons") and (
             (dx is None and dy is None) or (dx is not None and dy is not None and abs(dx - dy) <= geo.TOL)
         )
@@ -219,9 +255,11 @@ def show(v, instance="", other="", offset=0, limit=8):
     ]
     return v.result(
         jobs=v.pair_jobs,
+        whole_scan_measured=v.scan is not None,
         **section,
         tolerance_mm=geo.TOL,
-        meaning="空结果表示没测。zero_within_tolerance 表示零距且无正交叠证据，unknown 表示无法定性，已有距离仍可单列。仅限当前静态姿态。",
+        meaning="空结果表示没测。zero_within_tolerance 为容差内零距，unknown 无法定性。"
+                "overlap_mm3 是局部结果，整装对照见 whole_scan，not_reported 表示整装未报告这一对。仅限当前静态姿态。",
     )
 
 
@@ -229,6 +267,7 @@ def link_report(job, key):
     v = db.opened(job)
     _, h, meta, inputs = db.verified(job)
     st, _, digest = db.state(key)
+    ensure("pairs-3.json" not in st["record_hashes"], "请用原 asm collect 命令整体登记")
     db.native_status(key, len(inputs))
     ensure(st["session"]["exit"] == "clean" and meta["trace_sha"] == v.seed, "请使用相同采集快照")
     rows = check_report(v, key, digest, inputs, meta["sw"])
@@ -238,11 +277,7 @@ def link_report(job, key):
     return active.result(measurement=key, count=len(rows), results=[active.pairs[k] for k in rows])
 
 
-def measure(job, requests, execute=False):
-    v = db.opened(job)
-    ensure(v.rebuilt, "总装重建失败，禁止归因，请先修复后另行采集")
-    _, _, meta, _ = db.verified(job)
-    ensure(meta["trace_sha"] == v.seed, "登记记录已变化")
+def requested_pairs(v, requests, *, legacy_order=False):
     ensure(1 <= len(requests) <= 48, "每次指定 1 至 48 对")
     ordered = {}
     for first, second in requests:
@@ -257,8 +292,38 @@ def measure(job, requests, execute=False):
         k = pair_key(a.id, b.id)
         ensure(k not in ordered, "重复配对")
         ordered[k] = {"a": v.nodes[k[0]].name, "b": v.nodes[k[1]].name}
-    pairs = [ordered[k] for k in sorted(ordered)]
-    key = "pairs6-" + sha(encode([job, v.seed, pairs]).encode())[:20]
+    if legacy_order:
+        return [ordered[k] for k in sorted(ordered)]
+    # Instance IDs change with the trace digest. Keep both the direction of
+    # each boolean operation and the batch order stable across recaptures.
+    paths = sorted(pair_key(row["a"], row["b"]) for row in ordered.values())
+    return [dict(a=a, b=b) for a, b in paths]
+
+
+def planned_pairs(v, requests, key_for):
+    pairs = requested_pairs(v, requests)
+    key = key_for(pairs)
+    jobs = snap.HOME / "jobs"
+    if not (jobs / key).exists():
+        # Never run another job just because it used the former ID ordering.
+        # Its request, inputs and sealed output still undergo normal checks.
+        old = requested_pairs(v, requests, legacy_order=True)
+        if old != pairs:
+            legacy = key_for(old)
+            if (jobs / legacy).exists():
+                return old, legacy
+    return pairs, key
+
+
+def measure(job, requests, execute=False):
+    v = db.opened(job)
+    ensure(v.rebuilt, "总装重建失败，禁止归因，请先修复后另行采集")
+    _, _, meta, _ = db.verified(job)
+    ensure(meta["trace_sha"] == v.seed, "登记记录已变化")
+    def key_for(rows):
+        return "pairs6-" + sha(encode([job, v.seed, rows]).encode())[:20]
+
+    pairs, key = planned_pairs(v, requests, key_for)
     if (snap.HOME / "jobs" / key).exists():
         if execute:
             return link_report(job, key)

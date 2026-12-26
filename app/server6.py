@@ -29,9 +29,11 @@ def assembly_find(
     direct: bool = False,
     offset: int = 0,
     limit: int = 8,
+    file: str | None = None,
+    config: str | None = None,
 ) -> dict[str, Any]:
-    """在完整路径、文件与配置中用空格分词检索。parent 可缩到某模块，direct 只看直接子项。kind 可选 assembly、part、mobile、hidden、missing、fixed、pattern、virtual。返回 ID 仅在这一份快照内有效。"""
-    return opened(job).find(text, parent, kind, direct, offset, limit)
+    """text 按子串检索装配路径、文件和配置。file 精确匹配文件名或带目录的相对路径，忽略大小写。config 区分大小写。parent 限制范围，direct 只看直接子项。kind 可选 assembly、part、mobile、hidden、missing、fixed、pattern、virtual。ID 仅限本快照。"""
+    return opened(job).find(text, parent, kind, direct, offset, limit, file=file, config=config)
 
 
 def assembly_review(
@@ -129,7 +131,7 @@ def assembly_nearby(
 def assembly_pairs(
     job: str, instance: str = "", other: str = "", offset: int = 0, limit: int = 8
 ) -> dict[str, Any]:
-    """读已登记的两零件静态最短距离、最近点、交叠体积。只查原生证据，空列表表示没有测过。"""
+    """读两零件静态距离、最近点和局部体积。空列表表示没测。whole_scan 为整装对照。positive_but_conflicting_volume 只确认有交叠，体积有分歧。"""
     return pairs6.show(opened(job), instance, other, offset, limit)
 
 

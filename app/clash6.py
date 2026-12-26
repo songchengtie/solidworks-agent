@@ -3,6 +3,7 @@
 from collections import Counter
 
 import records6 as db
+import geometry6
 from records6 import ensure, snap, Job, sha
 from atlas import ROOT, page
 from perception import pair_key
@@ -16,7 +17,7 @@ def legacy():
 
 
 def path(job):
-    return db.HOME / "scans" / (db.check_id(job) + ".json")
+    return db.evidence_link(job, "scans")
 
 
 def pointer(job):
@@ -43,6 +44,11 @@ def verify_link(job, key):
     # the legacy reader performs its exact evidence comparison.
     scan_state, scan_folder, _ = db.state(key)
     actual_request = db.snap.load(scan_state, scan_folder, "request.json")
+    if len(actual_request["steps"]) != 1:
+        db.sealed(scan_state)
+        expected.data["steps"] = geometry6.validate_steps(
+            actual_request["steps"], meta["root"], meta["root_config"]
+        )
     if "engine" in actual_request:
         expected.data["engine"] = actual_request["engine"]
     else:
@@ -56,8 +62,9 @@ def verify_link(job, key):
 
 def register(job, key):
     db.pointer(job)
+    ensure("shape-2.json" not in db.state(key)[0]["record_hashes"], "请用原 asm collect 命令整体登记")
     record = verify_link(job, key)
-    db.freeze(path(job), record)
+    db.register_single(job, "scans", record)
     v = db.opened(job)
     return v.result(scan=v.scan)
 
@@ -107,6 +114,10 @@ def attach(v, ref):
     ensure(record == dict(job=key, state_sha=h, trace_sha=v.seed), "整装测量不属于此快照")
     st, d, now = db.state(key)
     ensure(now == h, "整装测量变化")
+    apply_report(v, key, st, d)
+
+
+def apply_report(v, key, st, d):
     report = snap.load(st, d, "clash-1.json")
     scan = legacy()
     ensure(
@@ -213,6 +224,7 @@ def attach(v, ref):
                 local_job=local["job"],
                 volume_status="positive_but_conflicting_volume",
             )
+    annotate_pairs(v, key, grouped)
     v.uncertain.sort(key=lambda r: r["scope"] != "cross")
     v.scan = dict(
         job=key,
@@ -228,6 +240,27 @@ def attach(v, ref):
         missing_poses=len(missing),
         note="按实例对汇总。positive_pairs 的整装体积读数一致，另列局部复测也为正但体积矛盾的对象。螺纹简化等需另判。",
     )
+
+
+def annotate_pairs(v, key, grouped):
+    """Keep a local measurement identifiable even when the whole assembly disagrees."""
+    for ids, local in v.pairs.items():
+        positive = v.detected.get(ids)
+        reasons = sorted(grouped.get(ids, ()))
+        if positive:
+            status = positive.get("volume_status", "overlap")
+        elif reasons:
+            status = "review"
+        else:
+            status = "not_reported"
+        whole = dict(job=key, status=status, overlap_mm3=positive.get("overlap_mm3") if positive else None)
+        if reasons:
+            whole["reasons"] = reasons
+        row = dict(local, whole_scan=whole)
+        if status == "positive_but_conflicting_volume":
+            row["volume_status"] = status
+            row["volume_note"] = "两件有交叠，体积读数有分歧。overlap_mm3 仅为局部值，综合体积未确认。"
+        v.pairs[ids] = row
 
 
 def show(v, instance="root", uncertain=False, offset=0, limit=8, scope="all"):

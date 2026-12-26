@@ -157,6 +157,32 @@ $partId = Read-Host "输入上表中的实例 id"
 .\swmodel.cmd asm diff robot01 robot02 --show overlaps
 ```
 
+### 按文件名和配置找实例
+
+`asm find JOB 8.SLDPRT` 按子串检索，也可能找到 `18.SLDPRT`。只找前一个文件可用 `asm find JOB --file 8.SLDPRT`。重名时先看 `filters.file_count` 和 `filters.files`，再传带目录的完整相对路径，例如 `asm find JOB --file "module/8.SLDPRT" --config "A"`。文件忽略大小写，配置区分大小写，支持与关键词、父级和类型筛选同时使用。返回的实例 ID 只适用于当前快照。
+
+### 邻件候选与实测距离
+
+`asm nearby JOB ID --within 5` 筛选包围盒之间距离下界不大于 5 mm 的邻件，斜面或空心件的实体距离可能更远。用 `asm pairs JOB ID OTHER` 读取两件的原生实测结果。未测时可用 `asm measure JOB ID OTHER --execute` 补测。按文件查看外部邻件会排除同文件范围内的内部配对，汇总为零仍需核对测量范围。
+
+### 一次启动采集整装干涉、外形和配对
+
+对已重建、尚未登记整装干涉或外形的快照，可用一次 SolidWorks 会话顺序执行 `clash`、`shape` 和可选的 `pairs`。在同一个快照内查实例 ID。先看只读计划，再执行，并保留原命令供复核。
+
+```powershell
+.\swmodel.cmd asm collect JOB --pair ID OTHER --pair A B
+.\swmodel.cmd asm collect JOB --pair ID OTHER --pair A B --execute
+.\swmodel.cmd asm verify JOB
+.\swmodel.cmd asm pairs JOB ID OTHER
+```
+
+- 省略所有 `--pair` 可只采集前两项。最多指定 48 对已解析的叶子零件，每对最多 256 组实体组合。重复或反向重复会报错。
+- `plan` 表示等待执行，`existing` 表示已有原生任务待核验。用原命令加 `--execute` 校验并登记。首次登记返回 `linked`，重读返回 `registered`。同名失败任务和不同的已有记录都保留。需要单独补项可用 `asm scan`、`asm shapes` 或 `asm measure`，各自带上任务号及参数。
+- 读取时用 `asm verify JOB` 核对源文件、配置、位姿与记录。联合采集全部校验后在 `SWASM_HOME/collections/JOB.json` 写入一份登记。保留同一工位的原生任务和索引，勿单独移动登记文件。更换版本前先保留环境，以便复核历史任务。
+- 局部实测的 `overlap_mm3` 与整装 `whole_scan` 分开。出现 `positive_but_conflicting_volume` 时，两种检测均报交叠，体积尚有分歧。此时 `whole_scan.overlap_mm3` 为空。整装 `not_reported` 仅指没有该对的整装记录。局部 `unknown` 或整装 `review` 请检查原因。所有结果只对应当前静态姿态。
+
+局部求交无法定性时，`failed_check` 列出失败的实体组合序号（从 0 开始）、布尔操作返回码和可读的原始体积。空值表示未取得实体体积。代码 547 指本次求交返回非流形错误，原始零件是否有缺陷仍需单独核对。用 `asm pairs JOB ID OTHER` 查看该项和整装记录。
+
 ## 逐项排查尺寸
 
 首页提及的两个真实案例均可通过随包数据离线复核。以齿轮油泵轴套为例，外径由 `Ø20` 增至 `Ø20.4 mm` 后，配合错误为 `0`，四处装配位置却均与齿轮支座产生新增干涉。

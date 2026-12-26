@@ -11,6 +11,7 @@ import records6 as db
 from records6 import ensure, sha, encode, snap
 import spatial as geo
 import clash6
+import geometry6
 
 EXE = db.HERE / "bin/swjob.exe"
 CORE = EXE.with_name("SwJob.Core.dll")
@@ -18,7 +19,7 @@ LAYOUT = "f32le-triangles-m-local-gzip"
 
 
 def location(job):
-    return db.HOME / "shapes" / (db.check_id(job) + ".json")
+    return db.evidence_link(job, "shapes")
 
 
 def pointer(v):
@@ -28,13 +29,15 @@ def pointer(v):
     r = db.unjson(p.read_bytes())
     key = db.check_id(r["job"])
     st, d, h = db.read_state(key)
+    name = geometry6.artifact(st, "shape")
+    combined = p == db.collection_path(v.meta["job"])
     ensure(
         r["trace_sha"] == v.seed
         and r["state_sha"] == h
-        and r["shape_sha"] == st["record_hashes"]["shape-1.json"],
+        and (name == "shape-2.json" if combined else r["shape_sha"] == st["record_hashes"][name]),
         "曲面记录与当前快照不符",
     )
-    return key, h, db.signature(p), db.signature(d / "shape-1.json")
+    return key, h, db.signature(p), db.signature(d / name)
 
 
 def triangle_data(key, blob):
@@ -193,13 +196,14 @@ def validate(v, key, digest):
     ensure(h == digest and st["runtime"]["sw"] == src["runtime"]["sw"], "原生版本或形状记录发生变化")
     db.sealed(st, EXE)
     req = snap.load(st, d, "request.json")
+    step, name = geometry6.select(st, req, "shape", v.file, v.config)
     ensure(
         req["id"] == key
-        and req["steps"] == [dict(op="shape", file=v.file, config=v.config)]
+        and step == dict(op="shape", file=v.file, config=v.config)
         and snap.load(st, d, "input.json") == inputs == snap.load(st, d, "output.json"),
         "源文件或几何任务不一致",
     )
-    r = snap.load(st, d, "shape-1.json")
+    r = snap.load(st, d, name)
     ensure(
         r["file"] == v.file
         and r["config"] == v.config
@@ -273,11 +277,13 @@ def register(job, key):
     _, _, meta, inputs = db.verified(job)
     ensure(v.seed == meta["trace_sha"], "采集记录发生变化")
     st, _, h = db.state(key)
+    ensure("shape-2.json" not in st["record_hashes"], "请用原 asm collect 命令整体登记")
     db.native_status(key, len(inputs), EXE)
     data = validate(v, key, h)
-    db.freeze(
-        location(job),
-        dict(job=key, trace_sha=v.seed, state_sha=h, shape_sha=st["record_hashes"]["shape-1.json"]),
+    db.register_single(
+        job, "shapes",
+        dict(job=key, trace_sha=v.seed, state_sha=h,
+             shape_sha=st["record_hashes"][geometry6.artifact(st, "shape")]),
     )
     ensure(pointer(v)[:2] == (key, h), "形状登记发生变化")
     return v.result(shapes=data.summary)

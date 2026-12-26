@@ -77,19 +77,31 @@ class View(Atlas):
             next="find 搜索，focus 看安装位置，impact 查同文件的其它位置与外部配合，refs 查草图和特征外部引用。",
         )
 
-    def find(self, text="", parent=ROOT, kind="all", direct=False, offset=0, limit=8):
+    def find(self, text="", parent=ROOT, kind="all", direct=False, offset=0, limit=8,
+             file=None, config=None):
         ensure(
             kind
             in ("all", "assembly", "part", "mobile", "missing", "hidden", "fixed", "pattern", "virtual"),
             "未知筛选类型",
         )
         scope = self.get(parent)
+        for value in (file, config):
+            ensure(value is None or (isinstance(value, str) and value.strip() and len(value) <= 4096),
+                   "文件或配置筛选值不能为空，且长度不能超过 4096")
+        wanted = file.replace("\\", "/").casefold() if file else ""
+        by_name = bool(wanted and "/" not in wanted)
         ensure(len(text) <= 512, "检索词过长")
         words = normal(text).split()
         keys = scope.children if direct else self.subtree(scope.id) - {scope.id}
         options = []
         for i in keys:
             n = self.nodes[i]
+            if wanted:
+                path = (n.doc[0] or "").replace("\\", "/").casefold()
+                if (path.rsplit("/", 1)[-1] if by_name else path) != wanted:
+                    continue
+            if config is not None and n.doc[1] != config:
+                continue
             if kind == "assembly" and not n.assembly or kind == "part" and n.assembly:
                 continue
             if kind == "mobile" and not (
@@ -117,6 +129,12 @@ class View(Atlas):
         options.sort()
         part = page(options, offset, limit)
         part["rows"] = [self.nodes[i].summary() for _, i in part["rows"]]
+        if file is not None or config is not None:
+            docs = {self.nodes[i].doc for _, i in options}
+            paths = sorted({name for name, _ in docs if name})
+            part["filters"] = dict(file=file, config=config,
+                                   file_match=("basename" if by_name else "path") if wanted else None,
+                                   file_count=len(paths), files=paths[:8], document_config_count=len(docs))
         return self.result(parent=scope.id, query=text, kind=kind, direct=direct, **part)
 
     def focus(self, instance, offset=0, limit=8):
