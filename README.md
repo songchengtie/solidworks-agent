@@ -47,7 +47,21 @@
 
    `fab-pack` 按命名与材料规则自动完成文件分类导出：铝件（STEP + GB 工程图）、钢件（STEP + DXF + PDF）、碳板（自动识别最大平面导出 1:1 去水印 DXF）、3D 打印件（STL）及外购标准件（仅汇总至采购清单），同步生成 `加工BOM汇总.csv`。4 种材料从建模、装配、出 A3 图到打包加工文件，单清单仅需 2 次 SolidWorks 启动，耗时 **152 秒**。[查看全量实测基准 →](docs/benchmarks-v1.1.0-beta.1.zh-CN.md)
 
-> **与同类工具的定位区别**：对于面向当前活动窗口的常规操作，[SolidworksMCP](https://github.com/aryesil/SolidworksMCP) 与 [MCP_CAD](https://github.com/danielproxd2/solidworks-mcp) 已提供较完整的支持。SolidWorks Agent 聚焦于**超大型装配体的多轮工程改版**，重点解决离线快照留痕、隔离副本试装、干涉差量归因与冷复开验收问题。
+---
+
+## 与主流 SolidWorks MCP 方案的定位差异
+
+目前 GitHub 上主流的 SolidWorks MCP 项目——包括 [alisamsam/Solidworks-MCP](https://github.com/alisamsam/Solidworks-MCP)、[vespo92/SolidworksMCP-TS](https://github.com/vespo92/SolidworksMCP-TS)、[andrewbartels1/SolidworksMCP-python](https://github.com/andrewbartels1/SolidworksMCP-python)、[hjbaard/SolidWorks-MCP](https://github.com/hjbaard/SolidWorks-MCP) 与 [soheil-mp/solidworks-mcp](https://github.com/soheil-mp/solidworks-mcp)——大多采用**跨进程 COM 直连当前运行中 SolidWorks 窗口**的交互式范式，适合单件建模、小型装配与实时窗口操控。
+
+SolidWorks Agent 面向**超大型装配体的多轮工程改版与交付验收**，核心路线差异如下：
+
+| 维度 | 主流交互式 SolidWorks MCP | SolidWorks Agent |
+| --- | --- | --- |
+| **执行架构** | 跨进程 COM（Python / Node / 外部 C#）逐条调用 | **SolidWorks 进程内 C# 内核**批量执行（读取与落盘 `232 s → 2.4 s`） |
+| **运行与文件隔离** | 直接操作当前活动 SolidWorks 实例 | 独立隔离进程 + 工作副本执行，写后**独立进程冷复开验收** |
+| **超大型装配体查询** | 依赖当前打开文档，跨会话需重新遍历 | **持久化本地索引 + 增量重采**，关闭 SolidWorks 仍可 `1.7 ms` 跨会话检索 |
+| **改型干涉排查** | 单次静态干涉检测 | 隔离副本整装试装、**改前/改后按完整实例路径差量对比**与单变量回退归因 |
+| **工程交付链路** | 单件导出或常规工程图 | 国标工程图（BOM / 序号球 / 去水印 DXF）+ **按材料自动分拣加工包** |
 
 ---
 

@@ -47,7 +47,21 @@ Across the 23 parts with reference models, total volume deviation was `1.78%`, w
 
    `fab-pack` classifies parts by naming and material into aluminum (STEP + GB drawing), steel (STEP + DXF + PDF), carbon plate (largest planar face exported as 1:1 watermark-stripped DXF), 3D prints (STL), and purchased hardware (BOM only), accompanied by `加工BOM汇总.csv`. A four-material pipeline from part generation to A3 drawings and fabrication packaging completed in **152 seconds** across 2 SolidWorks launches. [Full benchmark report →](docs/benchmarks-v1.1.0-beta.1.zh-CN.md)
 
-> **Scope compared to existing tools**: For interactive control of the currently open window, [SolidworksMCP](https://github.com/aryesil/SolidworksMCP) and [MCP_CAD](https://github.com/danielproxd2/solidworks-mcp) provide capable integrations. SolidWorks Agent focuses on **multi-round revision workflows for massive assemblies**, including offline snapshot indexing, isolated trial-fits, interference diff attribution, and cold-reopen verification.
+---
+
+## Positioning vs. Mainstream SolidWorks MCP Servers
+
+Most prominent SolidWorks MCP servers on GitHub—including [alisamsam/Solidworks-MCP](https://github.com/alisamsam/Solidworks-MCP), [vespo92/SolidworksMCP-TS](https://github.com/vespo92/SolidworksMCP-TS), [andrewbartels1/SolidworksMCP-python](https://github.com/andrewbartels1/SolidworksMCP-python), [hjbaard/SolidWorks-MCP](https://github.com/hjbaard/SolidWorks-MCP), and [soheil-mp/solidworks-mcp](https://github.com/soheil-mp/solidworks-mcp)—follow an interactive paradigm that drives a **live SolidWorks window over out-of-process COM**, which works well for single-part modeling, small assemblies, and direct window control.
+
+SolidWorks Agent targets **multi-round revision workflows and release verification for massive assemblies**:
+
+| Dimension | Mainstream Interactive MCP Servers | SolidWorks Agent |
+| --- | --- | --- |
+| **Execution Architecture** | Out-of-process COM (Python / Node / external C#) per tool call | **In-process C# engine inside SolidWorks** for batched execution (`232 s → 2.4 s` traversal & serialization) |
+| **Process & File Isolation** | Operates directly on the active SolidWorks session | Isolated background process + working copy, with **independent cold-reopen verification** after writes |
+| **Massive Assembly Queries** | Tied to the open document; new sessions require re-traversal | **Persistent local index + incremental recapture**; `1.7 ms` cross-session lookups with SolidWorks closed |
+| **Revision Interference Checks** | Point-in-time static interference detection | Isolated trial-fit, **before/after diff by full instance path**, and single-variable dimension rollback attribution |
+| **Production Deliverables** | Individual exports or standard drawings | GB engineering drawings (BOM / balloons / watermark-stripped DXF) + **material-sorted fabrication packs** |
 
 ---
 
