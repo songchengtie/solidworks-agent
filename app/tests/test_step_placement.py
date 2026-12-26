@@ -70,6 +70,57 @@ def check(native, rows, *, use_trace=True, **options):
 
 
 class Placements(unittest.TestCase):
+    def test_step_name_is_not_an_expanded_alias(self):
+        for actual, file, config in (
+            ("mass", "maß.sldprt", "A"),
+            ("clip_mass", "clip.sldprt", "maß"),
+            ("K", "K.sldprt", "A"),
+        ):
+            with self.subTest(actual=actual):
+                part = dict(file=file, config=config, count=1, volume_mm3=10)
+                bom = dict(items=[part], part_instances=1, unique_parts=1)
+                r = stepcheck.summarize([dict(leaf(0), name=actual)], 10, 0, bom=bom)
+                self.assertEqual(r["status"], "review")
+                self.assertTrue(
+                    any(
+                        "bom_unmapped" in item.get("bom_issues", ())
+                        for item in r["review"]
+                    )
+                )
+
+    def test_distinct_stems_have_separate_installed_groups(self):
+        items = [
+            dict(file=name + ".sldprt", config="A", count=1, volume_mm3=10)
+            for name in ("maß", "mass")
+        ]
+        bom = dict(items=items, part_instances=2, unique_parts=2)
+        scope = dict(inspected_parts=2, unread=0, installed=items)
+        rows = [dict(leaf(i), name=name) for i, name in enumerate(("Maß_a", "MASS_A"))]
+        linked, stats, missing = stepcheck.compare_bom(rows, bom)
+        self.assertEqual(stats["status"], "consistent")
+        self.assertEqual(missing, [])
+        checked, problems = stepcheck.compare_installed(linked, scope)
+        self.assertEqual(
+            (checked["groups"], checked["checked_occurrences"], problems), (2, 2, [])
+        )
+
+    def test_identical_frame_does_not_override_reference_conflict(self):
+        native = [dict(assembled(0, "one"), file="maß.sldprt")]
+        for test in ("mass.sldprt", "Maß.SLDPRT"):
+            row = dict(leaf(0), bom=dict(file=test, config="A"))
+            _, summary, _ = stepplacement.compare(
+                [row], dict(snapshot="sealed", native=native)
+            )
+            self.assertEqual(summary["matched_occurrences"], int(test == "Maß.SLDPRT"))
+
+    def test_export_selector_rejects_lookalikes(self):
+        report = dict(parts=[], files=[dict(format="STEP", file="Maß.STEP")])
+        with self.assertRaises(ValueError):
+            stepcheck.select_export(report, "mass.step")
+        self.assertEqual(
+            stepcheck.select_export(report, "maß.step")[1]["file"], "Maß.STEP"
+        )
+
     def setUp(self):
         self.native = [assembled(0, "clip-1"), assembled(12, "clip-2")]
         self.rows = [leaf(12), leaf(0)]

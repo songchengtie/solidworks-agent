@@ -5,8 +5,16 @@ import io
 import json
 import math
 from pathlib import Path
+from string import ascii_lowercase, ascii_uppercase
 
 from snapshot import ensure, sha
+
+_ASCII_LOWER = str.maketrans(ascii_uppercase, ascii_lowercase)
+
+
+def name_key(name):
+    """Ignore ASCII case only. Unicode casefold can merge distinct CAD paths."""
+    return name.lower() if name.isascii() else name.translate(_ASCII_LOWER)
 
 
 def _entities(shape, kind, avoid=None):
@@ -182,7 +190,7 @@ def compare_bom(rows, bom):
     expected = defaultdict(list)
     items = bom["items"]
     for i, item in enumerate(items):
-        key = Path(item["file"]).stem.casefold()
+        key = name_key(Path(item["file"]).stem)
         ensure(
             key
             and isinstance(item["config"], str)
@@ -192,7 +200,7 @@ def compare_bom(rows, bom):
             "BOM 名称、配置或数量异常",
         )
         expected[key].append(i)
-        expected[key + "_" + item["config"].casefold()].append(i)
+        expected[key + "_" + name_key(item["config"])].append(i)
     count = sum(item["count"] for item in items)
     ensure(
         count == bom["part_instances"] and len(items) == bom["unique_parts"],
@@ -200,7 +208,7 @@ def compare_bom(rows, bom):
     )
     # A literal file stem can collide with another file's configured alias.
     # Aggregate different spellings only after the target is unambiguous.
-    names = Counter(r["name"].casefold() for r in rows)
+    names = Counter(name_key(r["name"]) for r in rows)
     seen = {i for name in names for i in expected.get(name, ())}
     actual = Counter()
     ambiguous = set()
@@ -212,7 +220,7 @@ def compare_bom(rows, bom):
             ambiguous.update(choices)
     compared = []
     for row in rows:
-        key = row["name"].casefold()
+        key = name_key(row["name"])
         choices = expected.get(key, ())
         detail = dict(group_occurrences=names[key], candidates=len(choices))
         flags = []
@@ -225,7 +233,7 @@ def compare_bom(rows, bom):
             item = items[i]
             detail["group_occurrences"] = actual[i]
             detail["match"] = (
-                "stem" if key == Path(item["file"]).stem.casefold() else "configured"
+                "stem" if key == name_key(Path(item["file"]).stem) else "configured"
             )
             if i in ambiguous:
                 flags.append("bom_quantity_unknown")
@@ -384,7 +392,7 @@ def compare_installed(rows, scope):
             isinstance(file, str) and file and isinstance(config, str) and config,
             "原生装配体积缺文件或配置",
         )
-        return file.casefold(), config.casefold()
+        return name_key(file), name_key(config)
 
     def known(v):
         return type(v) in (float, int) and math.isfinite(v) and v > 0
@@ -588,7 +596,7 @@ def select_export(report, file):
         for item in items
         for r in item["files"]
         if r["format"].lower() == "step"
-        and (not file or file.casefold() == r["file"].casefold())
+        and (not file or name_key(file) == name_key(r["file"]))
     ]
     ensure(len(choices) == 1, "需要唯一的已导出 STEP，请检查步骤号和文件名")
     return choices[0]

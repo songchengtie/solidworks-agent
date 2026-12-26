@@ -78,12 +78,12 @@ def reference(db, snapshot, state, folder, report, link):
 
 def compare(rows, reference):
     """Claim a match only when both ends have a single candidate. Never match by volume."""
-    from stepcheck import sensitive, volume_agrees
+    from stepcheck import name_key, sensitive, volume_agrees
 
     native = reference["native"]
 
     def document(item):
-        return item["file"].casefold(), item["config"].casefold()
+        return name_key(item["file"]), name_key(item["config"])
 
     by_doc = defaultdict(list)
     incomplete = set()
