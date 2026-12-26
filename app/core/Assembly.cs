@@ -80,10 +80,39 @@ public sealed partial class Batch {
         C.Save("redirect-"+(C.Index+1),new{old,current});
         Check(expected.OrderBy(q=>q,CI).SequenceEqual(current.OrderBy(q=>q,CI),CI),"redirect_mismatch","引用替换后读回不同");
     }
+    // AddComponents3 inserts the active document configuration. Configure each
+    // new occurrence separately, then reacquire it after the assembly rebuild.
+    List<IComponent2> BindInserted(IModelDoc2 doc,D[] items,string[] paths,List<IComponent2> inserted){
+        Check(inserted.Count==items.Length,"insert_count","插入 "+inserted.Count+"/"+items.Length);
+        var names=new string[items.Length];
+        var changes=new List<int>();
+        for(int i=0;i<items.Length;i++){
+            var c=inserted[i];
+            names[i]=c.Name2;
+            Check(Same(c.GetPathName(),paths[i]),"component_identity",names[i]+" 引用了其它文件");
+            if(c.ReferencedConfiguration!=items[i].S("config"))changes.Add(i);
+        }
+        if(changes.Count==0)return inserted;
+        var asm=(IAssemblyDoc)doc;
+        foreach(int i in changes){
+            C.CancelPoint();
+            string cfg=items[i].S("config");
+            var c=asm.GetComponentByName(names[i]) as IComponent2;
+            Check(c!=null&&Same(c.GetPathName(),paths[i]),"component_identity",names[i]);
+            var part=c.GetModelDoc2() as IModelDoc2;
+            Check(part!=null&&Strings(part.GetConfigurationNames()).Contains(cfg),"wrong_config",names[i]+" "+cfg);
+            C.Report("insert.configuration",new{name=names[i],previous=c.ReferencedConfiguration,requested=cfg});
+            c.ReferencedConfiguration=cfg;
+        }
+        Check(doc.EditRebuild3(),"rebuild_failed","切换实例配置后重建失败");
+        var fresh=Components(doc,true,true);
+        return names.Select(name=>Member(fresh,name)).ToList();
+    }
     void Insert(IModelDoc2 doc,D[] items,Dictionary<string,string> keys,Dictionary<string,ComponentState> expected){
         if(items.Length==0)return;
         var asm=(IAssemblyDoc)doc;
         var files=items.Select(x=>C.FileOf(x.S("file"))).ToArray();
+        UseAssemblyCopy();
         // AddComponents3 accepts full paths and transforms. Check the exact instance and pose after the call.
         C.Report("insert.batch",new{files=files.Distinct(CI).Count(),instances=items.Length});
         RequireWrite(doc,doc.GetPathName());
@@ -93,8 +122,8 @@ public sealed partial class Batch {
             string[] paths=files.Skip(offset).Take(range.Length).ToArray();
             var matrices=range.SelectMany(x=>x.Vec("pose",12).Select((v,i)=>i<9?v:v/1000).Concat(new[]{1.0,0,0,0})).ToArray();
             var cs=Values(asm.AddComponents3(paths,matrices,Enumerable.Repeat("",paths.Length).ToArray())).Cast<IComponent2>().ToList();
-            CheckDocs();
-            Check(cs.Count==range.Length,"insert_count","插入 "+cs.Count+"/"+range.Length);
+            cs=BindInserted(doc,range,paths,cs);
+            CheckDocs(asm);
             for(int i=0;i<range.Length;i++){
                 var c=cs[i];var x=range[i];
                 MatchComponent(c,x);
@@ -168,18 +197,24 @@ public sealed partial class Batch {
         string file=s.S("file"),template=s.S("template");
         Check(Sw.GetDocumentCount()==0,"not_empty","新建装配前要求会话为空");
         var parts=s.Items("parts");
-        var opened=new List<IModelDoc2>();
-        var openedPaths=new HashSet<string>(CI);
+        UseAssemblyCopy();
+        var openedPaths=new Dictionary<string,string[]>(CI);
         foreach(var x in parts){
             string path=C.FileOf(x.S("file"));
-            if(!openedPaths.Add(path+"|"+x.S("config")))continue;
+            if(openedPaths.TryGetValue(path,out var known)){
+                Check(known.Contains(x.S("config")),"wrong_config",x.S("file")+" "+x.S("config"));
+                continue;
+            }
             int err=0,warn=0;
             C.Report("assembly_create.open_part",new{file=x.S("file"),path});
             uint pInput=InputTime();
             var part=Sw.OpenDoc6(path,1,3,x.S("config"),ref err,ref warn) as IModelDoc2;
             ReclaimControl(pInput,"assembly_create.open_part");
             Check(part!=null&&err==0&&(warn&~(34|128))==0,"open_failed",path+" error="+err+" warn="+warn);
-            Check(Same(part.GetPathName(),path),"wrong_document",path);opened.Add(part);
+            Check(Same(part.GetPathName(),path),"wrong_document",path);
+            known=Strings(part.GetConfigurationNames());
+            Check(known.Contains(x.S("config")),"wrong_config",x.S("file")+" "+x.S("config"));
+            openedPaths.Add(path,known);
         }
         C.CancelPoint();Guard();
         uint newInput=InputTime();
@@ -193,7 +228,8 @@ public sealed partial class Batch {
         var matrices=parts.SelectMany(x=>x.Vec("pose",12).Select((v,i)=>i<9?v:v/1000).Concat(new[]{1.0,0,0,0})).ToArray();
         C.Report("assembly_create.insert",new{instances=parts.Length});
         var comps=Values(asm.AddComponents3(paths,matrices,Enumerable.Repeat("",paths.Length).ToArray())).Cast<IComponent2>().ToList();
-        Check(comps.Count==parts.Length,"insert_count","插入 "+comps.Count+"/"+parts.Length);
+        comps=BindInserted(doc,parts,paths,comps);
+        CheckDocs(asm);
         for(int i=0;i<comps.Count;i++){
             var c=comps[i];var x=parts[i];string name=c.Name2;keys.Add(x.S("key"),name);
             if(x.ContainsKey("fixed")){
@@ -209,7 +245,7 @@ public sealed partial class Batch {
             }
             var actualPose=Pose(c);
             C.Report("assembly_create.component",new{name,expected_pose=x.Vec("pose",12),actual_pose=actualPose,fixed_position=c.IsFixed()});
-            expected.Add(name,new ComponentState{file=x.S("file"),config=c.ReferencedConfiguration,pose=x.Vec("pose",12),fixed_position=c.IsFixed(),suppression=c.GetSuppression2()});
+            expected.Add(name,new ComponentState{file=x.S("file"),config=x.S("config"),pose=x.Vec("pose",12),fixed_position=c.IsFixed(),suppression=c.GetSuppression2()});
             MatchComponent(c,new D{{"file",x.S("file")},{"config",x.S("config")},{"pose",x.Vec("pose",12)}},actualPose);
         }
         doc.ForceRebuild3(false);var links=new List<Link>();var cache=new SurfaceIndex();var ids=new HashSet<int>();

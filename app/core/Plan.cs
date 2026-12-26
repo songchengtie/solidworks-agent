@@ -49,6 +49,7 @@ public sealed partial class Plan {
         Check(p.Steps.Length>0 && p.Steps.Length<=1000,"bad_batch","任务需要 1 到 1000 个步骤");
         var known=new HashSet<string>(p.Files.Keys,CI);
         var targets=new HashSet<string>(CI);
+        var outputs=new HashSet<string>(CI);
         foreach(D step in p.Steps){
             string op=step.S("op");
             switch(op){
@@ -90,6 +91,7 @@ public sealed partial class Plan {
                     break;
                 default: ValidateModel(step,known);ReusePlan(step,p.Files);break;
             }
+            if(op=="export"||op=="drawing_sheet"||op=="fab_pack")p.ReserveExports(step,outputs);
             if(Writes(step))Check(targets.Add(step.S("file")),"duplicate_output","同一文档的写入请合并为一步，保证逐份复开 "+step.S("file"));
         }
         p.Runtime=Fingerprint(p.Engine);

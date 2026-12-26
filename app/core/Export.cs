@@ -21,6 +21,7 @@ public sealed partial class Plan {
         }
         var formats=Strings(s.Arr("formats",true));
         foreach(var fmt in formats)Check(ExportFormats.Contains(fmt,CI),"bad_format",fmt);
+        Check(formats.Distinct(CI).Count()==formats.Length,"duplicate_format","导出格式重复");
         var views=s.Items("views",true);
         var viewNames=new HashSet<string>(CI);
         foreach(var v in views){
@@ -28,7 +29,8 @@ public sealed partial class Plan {
             Check(viewNames.Add(v.S("name")),"duplicate_view",v.S("name"));
             Base(v.S("name")+".png");
             v.S("view","iso");
-            if(v.ContainsKey("hide"))Strings(v.Arr("hide"));
+            foreach(string name in Strings(v.Arr("hide",true)))
+                Check(!String.IsNullOrWhiteSpace(name),"bad_exclusion","隐藏项不能为空白");
             if(v.ContainsKey("edges"))v.B("edges");
             if(v.ContainsKey("section")){
                 var sec=v.Obj("section");
@@ -40,14 +42,77 @@ public sealed partial class Plan {
         bool isAsm=s.S("file").EndsWith(".sldasm",StringComparison.OrdinalIgnoreCase);
         Check(partItems.Length==0||isAsm,"parts_require_assembly","parts 仅支持装配根文档");
         Check(!formats.Contains("bom",CI)||isAsm,"bom_require_assembly","bom 仅支持装配根文档");
+        var partKeys=new HashSet<string>(CI);
         foreach(var p in partItems){
             p.Only("file config formats");
             RequireDoc(p,files);p.S("config","");
+            Check(CI.Equals(Path.GetExtension(p.S("file")),".sldprt"),"expected_part",p.S("file"));
+            Check(partKeys.Add(RelPath(p.S("file"))+"|"+p.S("config","")),"duplicate_export_part","请合并同一零件配置的导出格式");
             var pfmts=Strings(p.Arr("formats"));
             Check(pfmts.Length>0,"empty_formats",p.S("file"));
             foreach(var fmt in pfmts)Check(new[]{"step","stl","dxf","mass"}.Contains(fmt,CI),"bad_format",fmt);
+            Check(pfmts.Distinct(CI).Count()==pfmts.Length,"duplicate_format",p.S("file"));
         }
         Check(formats.Length>0||views.Length>0||partItems.Length>0,"empty_export","export 至少需要 formats、views 或 parts 之一");
+    }
+    // Keep existing filenames for unambiguous parts. Allocate the remaining
+    // stems in a stable order without interpreting a configuration as a path.
+    internal static string[] PartStems(D[] parts,string rootStem=""){
+        var names=parts.Select(p=>Path.GetFileNameWithoutExtension(p.S("file"))).ToArray();
+        var used=new HashSet<string>(names,CI){rootStem};
+        foreach(var group in Enumerable.Range(0,parts.Length).GroupBy(i=>names[i],CI)){
+            if(group.Count()==1&&!CI.Equals(group.Key,rootStem))continue;
+            int number=0;
+            foreach(int i in group.OrderBy(j=>parts[j].S("file"),CI).ThenBy(j=>parts[j].S("config",""),CI)){
+                string stem;
+                do{stem=names[i]+"__part"+(++number).ToString("D2");}while(!used.Add(stem));
+                names[i]=stem;
+            }
+        }
+        return names;
+    }
+    void ReserveExports(D step,HashSet<string> outputs){
+        var op=step.S("op");
+        string dir=step.S("out_dir","");
+        if(dir!=""){
+            dir=Path.GetFullPath(dir);
+            Check(!UnderDir(Path.Combine(dir,"output"),Path.Combine(Home,"jobs")),
+                  "private_output","out_dir 不能指向任务证据目录");
+        }
+        void Reserve(string name,bool artifact=true){
+            if(artifact)Check(outputs.Add("exports/"+name),"duplicate_export","任务内导出名称重复 "+name);
+            if(dir=="")return;
+            string path=Path.Combine(dir,name);
+            Check(!Cad(name)||!UnderDir(path,Source),"source_output","CAD 导出目录必须位于输入目录之外 "+name);
+            Check(outputs.Add(path),"duplicate_export","外部导出名称重复 "+name);
+        }
+        if(op=="fab_pack"){
+            Check(outputs.Add("fab_pack/"),"duplicate_export","同一任务只能有一份加工包");
+            if(dir!=""){
+                foreach(var sub in new[]{"加工文件","工程图"}){
+                    string target=Path.Combine(dir,sub);
+                    Check(!UnderDir(Path.Combine(target,"output"),Source)&&!UnderDir(Source,target),
+                          "source_output","加工包的 CAD 输出不能与输入目录重叠");
+                }
+            }
+            return;
+        }
+        string root=Path.GetFileNameWithoutExtension(step.S("file"));
+        if(op=="drawing_sheet"){
+            foreach(var fmt in step.ContainsKey("formats")?Strings(step.Arr("formats")):new[]{"slddrw","pdf"})
+                Reserve(root+"."+fmt);
+            return;
+        }
+        foreach(var format in Strings(step.Arr("formats",true))){
+            string fmt=format.ToLowerInvariant();
+            if(fmt=="mass"||fmt=="bom")Reserve(root+"_"+fmt+".json",false);
+            else Reserve(root+"."+fmt);
+        }
+        foreach(var view in step.Items("views",true))Reserve(view.S("name")+".png");
+        var parts=step.Items("parts",true);
+        var names=PartStems(parts,root);
+        for(int i=0;i<parts.Length;i++)
+            foreach(var fmt in Strings(parts[i].Arr("formats")))if(!CI.Equals(fmt,"mass"))Reserve(names[i]+"."+fmt);
     }
 }
 public sealed partial class Batch {
@@ -55,7 +120,7 @@ public sealed partial class Batch {
         var mp=(IMassProperty2)doc.Extension.CreateMassProperty2();
         Check(mp!=null,"mass_property","无法创建质量属性对象");
         mp.UseSystemUnits=true;
-        mp.Recalculate();
+        Check(mp.Recalculate(),"mass_property","质量属性重新计算失败 "+doc.GetTitle());
         var com=Numbers(mp.CenterOfMass);
         var pm=Numbers(mp.PrincipalMomentsOfInertia);
         var moiCom=Numbers(mp.GetMomentOfInertia(1)); // swMassPropertyMomentAboutCenterOfMass
@@ -79,47 +144,71 @@ public sealed partial class Batch {
         }
         return res;
     }
+    // Several occurrences can share one document while referencing different
+    // configurations. Mass properties and geometry follow the active one.
+    static void WithPartConfiguration(IModelDoc2 doc,string requested,Action read){
+        Check(doc is IPartDoc,"expected_part",doc.GetTitle());
+        string before=Active(doc),cfg=String.IsNullOrEmpty(requested)?before:requested;
+        try{
+            if(before!=cfg){
+                Check(Strings(doc.GetConfigurationNames()).Contains(cfg)&&doc.ShowConfiguration2(cfg)&&Active(doc)==cfg,
+                      "wrong_config",doc.GetTitle()+" "+cfg);
+                Check(doc.ForceRebuild3(false),"rebuild_failed",doc.GetTitle()+" "+cfg);
+            }
+            Check(Active(doc)==cfg,"wrong_config",doc.GetTitle()+" "+cfg);
+            read();
+            Check(Active(doc)==cfg,"config_changed",doc.GetTitle()+" "+cfg);
+        }finally{
+            if(Active(doc)!=before)
+                Check(doc.ShowConfiguration2(before)&&doc.ForceRebuild3(false)&&Active(doc)==before,
+                      "config_restore",doc.GetTitle()+" "+before);
+        }
+    }
     static D ReadBom(IModelDoc2 doc){
         var asm=(IAssemblyDoc)doc;
         var groups=new Dictionary<string,D>(CI);
         int instances=0;
+        var documents=new Dictionary<string,IModelDoc2>(CI);
         foreach(IComponent2 c in Values(asm.GetComponents(false))){
             if(c.GetSuppression2()==0)continue;
             var md=c.GetModelDoc2() as IModelDoc2;
-            if(md==null||IsAssembly(md))continue;
+            Check(md!=null,"unresolved_component",c.Name2+" 无法确认 BOM 文档");
+            if(IsAssembly(md))continue;
             instances++;
             string f=Path.GetFileName(c.GetPathName());
             string cfg=c.ReferencedConfiguration;
+            Check(!String.IsNullOrWhiteSpace(cfg),"wrong_config",c.Name2+" 未读到引用配置");
             string key=f+"|"+cfg;
             if(groups.TryGetValue(key,out var existing)){
+                Check(CI.Equals(documents[key].GetPathName(),md.GetPathName()),"ambiguous_component",key);
                 existing["count"]=existing.I("count")+1;
                 continue;
             }
-            var row=new D{{"file",f},{"config",cfg},{"count",1}};
-            try{
+            groups[key]=new D{{"file",f},{"config",cfg},{"count",1}};
+            documents[key]=md;
+        }
+        double totalKg=0;
+        var items=new List<D>();
+        foreach(var pair in groups){
+            var row=pair.Value;
+            var md=documents[pair.Key];
+            string cfg=row.S("config");
+            WithPartConfiguration(md,cfg,()=>{
                 var pd=(IPartDoc)md;
                 string db="";string mat=pd.GetMaterialPropertyName2(cfg,out db);
                 row["material"]=mat??"";row["database"]=db??"";
                 var mp=(IMassProperty2)md.Extension.CreateMassProperty2();
-                if(mp!=null){
-                    mp.UseSystemUnits=true;mp.Recalculate();
-                    row["each_kg"]=mp.Mass;row["volume_mm3"]=mp.Volume*1e9;row["density_kg_m3"]=mp.Density;
-                }
+                Check(mp!=null,"mass_property",pair.Key);
+                mp.UseSystemUnits=true;
+                Check(mp.Recalculate(),"mass_property",pair.Key+" 质量属性重新计算失败");
+                row["each_kg"]=mp.Mass;row["volume_mm3"]=mp.Volume*1e9;row["density_kg_m3"]=mp.Density;
                 var box=Numbers(pd.GetPartBox(true));
                 if(box.Length>=6)row["box_mm"]=Times(box.Take(6).ToArray(),1000);
-            }catch(Exception ex){
-                row["error"]=Err(ex);
-            }
-            groups[key]=row;
-        }
-        double totalKg=0;
-        var items=new List<D>();
-        foreach(var r in groups.Values){
-            int n=r.I("count");
-            double each=r.ContainsKey("each_kg")?r.N("each_kg"):0;
-            r["total_kg"]=each*n;
-            totalKg+=each*n;
-            items.Add(r);
+            });
+            double subtotal=row.N("each_kg")*row.I("count");
+            row["total_kg"]=subtotal;
+            totalKg+=subtotal;
+            items.Add(row);
         }
         items=items.OrderByDescending(r=>r.N("total_kg")).ThenBy(r=>r.S("file"),CI).ToList();
         return new D{{"unique_parts",items.Count},{"part_instances",instances},{"total_kg",totalKg},{"items",items}};
@@ -202,7 +291,7 @@ public sealed partial class Batch {
             Check(ok&&File.Exists(tmp)&&new FileInfo(tmp).Length>0,"export_failed",targetName+" ok="+ok+" err="+err+" warn="+warn);
             if(CI.Equals(ext,".dxf")&&stripDxfWatermark)strippedText=StripDxfTextEntities(tmp);
             string jobFile=Path.Combine(exportDir,targetName);
-            if(File.Exists(jobFile))File.Delete(jobFile);
+            Check(!File.Exists(jobFile),"duplicate_export",targetName);
             File.Move(tmp,jobFile);
             string digest=FileHash(jobFile);
             long size=new FileInfo(jobFile).Length;
@@ -354,35 +443,36 @@ public sealed partial class Batch {
             var partSpecs=s.Items("parts",true);
             if(partSpecs.Length>0){
                 var loaded=Values(Sw.GetDocuments()).Cast<IModelDoc2>().ToList();
-                foreach(var ps in partSpecs){
+                var partNames=Plan.PartStems(partSpecs,stem);
+                for(int partIndex=0;partIndex<partSpecs.Length;partIndex++){
+                    var ps=partSpecs[partIndex];
                     C.CancelPoint();
                     string pf=RelPath(ps.S("file"));
                     string pcfg=ps.S("config","");
                     string pFull=C.FileOf(pf);
-                    var pdoc=loaded.FirstOrDefault(d=>!String.IsNullOrEmpty(d.GetPathName())&&Same(d.GetPathName(),pFull))
-                        ??loaded.FirstOrDefault(d=>CI.Equals(Path.GetFileName(d.GetPathName()),Path.GetFileName(pf)));
+                    var pdoc=loaded.FirstOrDefault(d=>!String.IsNullOrEmpty(d.GetPathName())&&Same(d.GetPathName(),pFull));
                     if(pdoc==null){
                         int err=0,warn=0;
                         uint pInput=InputTime();
                         pdoc=Sw.OpenDoc6(pFull,1,3,pcfg,ref err,ref warn) as IModelDoc2;
                         ReclaimControl(pInput,"export.open_part");
                         Check(pdoc!=null&&err==0,"open_failed",pf+" err="+err);
+                        loaded.Add(pdoc);
                     }
-                    if(pcfg!=""&&Active(pdoc)!=pcfg){
-                        Check(pdoc.ShowConfiguration2(pcfg)&&Active(pdoc)==pcfg,"wrong_config",pf+" "+pcfg);
-                        pdoc.ForceRebuild3(false);
-                    }
-                    var pExports=new List<D>();
-                    D pMass=null;
-                    string pStem=Path.GetFileNameWithoutExtension(pf);
-                    foreach(var fmt in Strings(ps.Arr("formats"))){
-                        string low=fmt.ToLowerInvariant();
-                        if(low=="mass"){pMass=ReadMassProps(pdoc);continue;}
-                        string ext=low=="step"?".STEP":low=="stl"?".STL":".DXF";
-                        C.Report("export.part",new{file=pf,format=low});
-                        pExports.Add(ExportSingleFile(pdoc,pStem,ext,exportDir,copyDir,stripDxf));
-                    }
-                    partReports.Add(new D{{"file",pf},{"config",Active(pdoc)},{"mass",pMass},{"files",pExports}});
+                    Check(Same(pdoc.GetPathName(),pFull),"wrong_document",pf);
+                    WithPartConfiguration(pdoc,pcfg,()=>{
+                        var pExports=new List<D>();
+                        D pMass=null;
+                        string pStem=partNames[partIndex];
+                        foreach(var fmt in Strings(ps.Arr("formats"))){
+                            string low=fmt.ToLowerInvariant();
+                            if(low=="mass"){pMass=ReadMassProps(pdoc);continue;}
+                            string ext=low=="step"?".STEP":low=="stl"?".STL":".DXF";
+                            C.Report("export.part",new{file=pf,config=Active(pdoc),format=low});
+                            pExports.Add(ExportSingleFile(pdoc,pStem,ext,exportDir,copyDir,stripDxf));
+                        }
+                        partReports.Add(new D{{"file",pf},{"config",Active(pdoc)},{"output_stem",pStem},{"mass",pMass},{"files",pExports}});
+                    });
                 }
             }
             if(copyDir!=""){

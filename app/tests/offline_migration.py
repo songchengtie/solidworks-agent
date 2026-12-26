@@ -176,6 +176,25 @@ def main() -> None:
         reject("export_bom_part", dict(base, id="export-bom-part", steps=[dict(
             op="export", file="A.SLDPRT", config="Default", formats=["bom"])]), "bom_require_assembly")
 
+        deliver = dict(op="export", file="A.SLDASM", formats=["step"])
+        component = dict(file="A.SLDPRT", config="c1", formats=["step"])
+        reject("copy_into_input", dict(base, steps=[dict(deliver, out_dir=str(source))]), "source_output")
+        reject("copy_below_input", dict(base, steps=[dict(deliver, out_dir=str(source / "tmp1"))]), "source_output")
+        reject("copy_job_evidence", dict(base, steps=[dict(deliver, out_dir=str(root / "out" / "jobs" / "A"))]),
+               "private_output")
+        run("copy_sibling", dict(base, steps=[dict(deliver, out_dir=str(root / "source-other"))]))
+        run("export_multiple_configs", dict(base, steps=[dict(
+            deliver, parts=[component, dict(component, config="c2")])]))
+        reject("copy_repeated", dict(base, steps=[deliver, deliver]), "duplicate_export")
+        reject("export_duplicate_format", dict(base, steps=[dict(deliver, formats=["stl", "STL"])]),
+               "duplicate_format")
+        reject("export_duplicate_part", dict(base, steps=[dict(deliver, parts=[component, component])]),
+               "duplicate_export_part")
+        reject("export_wrong_part", dict(base, steps=[dict(deliver, parts=[dict(component, file="A.SLDASM")])]),
+               "expected_part")
+        reject("export_blank_hide", dict(base, steps=[dict(deliver, views=[dict(name="v", hide=[" "])])]),
+               "bad_exclusion")
+
         pr_read = run("props_read", dict(base, id="props-read", steps=[dict(
             op="props", file="A.SLDPRT", config="Default")]))
         if pr_read["cold_reopen"] or pr_read["planned_writes"]:
@@ -366,6 +385,34 @@ def main() -> None:
             op="drawing_sheet", file="A.SLDPRT", config="Default",
             template=str(drw_tpl), bom=dict(enabled=True))]), "bom_require_assembly")
 
+        def sheet(**args):
+            return dict(base, steps=[dict(op="drawing_sheet", file="A.SLDASM", template=str(drw_tpl), **args)])
+
+        front = dict(name="Front", kind="model", x_mm=100, y_mm=170)
+        child = dict(name="Top", kind="projected", parent="Front", x_mm=100, y_mm=85)
+        cut = dict(child, kind="section", p1_mm=[0, 0], p2_mm=[0, 1])
+        run("sheet_default_bom", sheet(bom=dict(view="主视")))
+        run("sheet_disabled_bom", sheet(views=[front], bom=dict(enabled=False, view="unused")))
+        run("sheet_case_insensitive_parent", sheet(views=[front, dict(child, parent="front")]))
+        reject("sheet_self", sheet(views=[front, dict(child, parent="TOP")]), "unknown_parent_view")
+        reject("sheet_section_self", sheet(views=[front, dict(cut, parent="Top")]), "unknown_parent_view")
+        reject("sheet_future_parent", sheet(views=[child, front]), "unknown_parent_view")
+        reject("sheet_duplicate_view", sheet(views=[front, dict(child, name="front")]), "duplicate_view")
+        reject("sheet_blank_view", sheet(views=[dict(front, name="  ")]), "bad_view_name")
+        reject("sheet_zero_line", sheet(views=[front, dict(cut, p2_mm=[0, 0])]), "zero_section_line")
+        reject("sheet_blank_exclusion", sheet(views=[front, dict(cut, exclude_parts=[" "])]), "bad_exclusion")
+        reject("sheet_unknown_bom", sheet(views=[front], bom=dict(view="主视")), "unknown_bom_view")
+        reject("sheet_default_unknown_bom", sheet(bom=dict(view="bogus")), "unknown_bom_view")
+        reject("sheet_duplicate_pdf", sheet(formats=["pdf", "PDF"]), "duplicate_format")
+        reject("sheet_copy_source", sheet(out_dir=str(source)), "source_output")
+        run("sheet_extra_counts", sheet(count_visible_edges=True))
+        run("sheet_bom_anchor", sheet(bom=dict(use_anchor=True)))
+        run("sheet_bom_position", sheet(bom=dict(use_anchor=False, x_mm=320, y_mm=65)))
+        reject("sheet_bom_anchor_bad", sheet(bom=dict(use_anchor=1)), "invalid_field")
+        run("sheet_pdf_in_subdir", sheet(out_dir=str(source / "reports"), formats=["pdf"]))
+        reject("sheet_duplicate_export", dict(base, steps=[dict(deliver, formats=["pdf"]), *sheet()["steps"]]),
+               "duplicate_export")
+
         fab = run("phase3_fab_pack", dict(base, id="p3-fab", steps=[dict(
             op="fab_pack", file="A.SLDASM", config="Default",
             out_dir=str(root / "fab_out"),
@@ -376,6 +423,11 @@ def main() -> None:
 
         reject("phase3_fab_on_part", dict(base, id="p3-bad-fab", steps=[dict(
             op="fab_pack", file="A.SLDPRT", config="Default")]), "fab_require_assembly")
+        pack = dict(op="fab_pack", file="A.SLDASM")
+        reject("fab_copy_source", dict(base, steps=[dict(pack, out_dir=str(source))]), "source_output")
+        reject("fab_blank_exclude", dict(base, steps=[dict(pack, exclude_patterns=[""])]), "bad_exclusion")
+        reject("fab_blank_include", dict(base, steps=[dict(pack, include_patterns=[" "])]), "bad_exclusion")
+        reject("fab_duplicate", dict(base, steps=[pack, pack]), "duplicate_export")
 
         # Bonus features: loft, pipe_sweep, face_edges chamfer/fillet
         run("phase2_loft_sweep_face_edges", dict(base, id="p2-bonus", steps=[

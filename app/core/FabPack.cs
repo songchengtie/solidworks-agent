@@ -29,8 +29,9 @@ public sealed partial class Plan {
                 "bad_template","generate_drawings=true 需要有效的 GB .drwdot 绝对路径");
             if(s.ContainsKey("drawing_template_sha256"))Check(CI.Equals(s.S("drawing_template_sha256"),FileHash(dtpl)),"template_mismatch",dtpl);
         }
-        if(s.ContainsKey("include_patterns"))Strings(s.Arr("include_patterns"));
-        if(s.ContainsKey("exclude_patterns"))Strings(s.Arr("exclude_patterns"));
+        foreach(string key in new[]{"include_patterns","exclude_patterns"})
+            foreach(string pattern in Strings(s.Arr(key,true)))
+                Check(!String.IsNullOrWhiteSpace(pattern),"bad_exclusion",key+" 不能含空白匹配项");
     }
 }
 public sealed partial class Batch {
@@ -102,8 +103,10 @@ public sealed partial class Batch {
         var items=bom.Items("items",true);
         var manifestRows=new List<D>();
         var categoryCounts=new Dictionary<string,int>(CI);
-        int processed=0,exportedFiles=0,drawingsCreated=0;
-        foreach(var item in items){
+        int processed=0,exportedFiles=0,drawingsCreated=0,errors=0,limited=0;
+        var partNames=Plan.PartStems(items);
+        for(int itemIndex=0;itemIndex<items.Length;itemIndex++){
+            var item=items[itemIndex];
             C.CancelPoint();
             string pf=item.S("file"),pcfg=item.S("config",""),mat=item.S("material","");
             string cat=ClassifyFabCategory(pf,mat,out var fmts,out bool wantDrw,out string reason);
@@ -113,74 +116,80 @@ public sealed partial class Batch {
             if(excPats.Length>0&&excPats.Any(p=>pf.IndexOf(p,StringComparison.OrdinalIgnoreCase)>=0))selected=false;
             var row=new D{
                 {"file",pf},{"config",pcfg},{"count",item.I("count")},{"material",mat},
-                {"each_kg",item.ContainsKey("each_kg")?item.N("each_kg"):0},
-                {"total_kg",item.ContainsKey("total_kg")?item.N("total_kg"):0},
+                {"each_kg",item.N("each_kg")},{"total_kg",item.N("total_kg")},{"volume_mm3",item.N("volume_mm3")},
                 {"category",cat},{"reason",reason},{"selected",selected},{"exports",new List<D>()}
             };
             manifestRows.Add(row);
             if(!selected||fmts.Length==0&&!(genDrw&&wantDrw))continue;
-            if(processed>=maxParts){row["skipped_limit"]=true;continue;}
-            if(!docMap.TryGetValue(pf+"|"+pcfg,out var pdoc))continue;
+            if(processed>=maxParts){row["skipped_limit"]=true;limited++;continue;}
+            Check(docMap.TryGetValue(pf+"|"+pcfg,out var pdoc),"missing_component",pf+" "+pcfg);
             bool pdocAlive=false;
             try{pdocAlive=!String.IsNullOrEmpty(pdoc.GetPathName());}catch{pdocAlive=false;}
             if(!pdocAlive){
                 string pFull=C.FileOf(pf);
                 pdoc=Values(Sw.GetDocuments()).Cast<IModelDoc2>().FirstOrDefault(x=>!String.IsNullOrEmpty(x.GetPathName())&&Same(x.GetPathName(),pFull));
-                if(pdoc==null){int pe=0,pw=0;pdoc=Sw.OpenDoc6(pFull,1,3,pcfg,ref pe,ref pw) as IModelDoc2;}
-                if(pdoc==null)continue;
+                if(pdoc==null){
+                    int pe=0,pw=0;
+                    uint input=InputTime();
+                    pdoc=Sw.OpenDoc6(pFull,1,3,pcfg,ref pe,ref pw) as IModelDoc2;
+                    ReclaimControl(input,"fab_pack.open_part");
+                    Check(pdoc!=null&&pe==0&&Same(pdoc.GetPathName(),pFull),"open_failed",pf+" err="+pe);
+                }
             }
             processed++;
 
             string catExportDir=Path.Combine(exportRoot,"加工文件",cat);
             Directory.CreateDirectory(catExportDir);
             string catCopyDir=copyRoot==""?"":Path.Combine(copyRoot,"加工文件",cat);
-            string pStem=Path.GetFileNameWithoutExtension(pf);
+            string pStem=partNames[itemIndex];
+            row["output_stem"]=pStem;
             var outList=(List<D>)row["exports"];
-            if(!String.IsNullOrEmpty(pcfg)&&Active(pdoc)!=pcfg){
-                try{pdoc.ShowConfiguration2(pcfg);pdoc.EditRebuild3();}catch{}
-            }
-            foreach(var fmt in fmts){
-                C.Report("fab_pack.export",new{file=pf,category=cat,format=fmt});
-                string ext=fmt=="step"?".STEP":fmt=="stl"?".STL":".DXF";
-                try{
-                    outList.Add(ExportSingleFile(pdoc,pStem,ext,catExportDir,catCopyDir,stripDxf));
-                    exportedFiles++;
-                }catch(Exception ex){
-                    outList.Add(new D{{"format",fmt},{"error",Err(ex)}});
-                }
-            }
-            if(genDrw&&wantDrw){
-                C.Report("fab_pack.drawing",new{file=pf,category=cat});
-                string drwExportDir=Path.Combine(exportRoot,"工程图");
-                Directory.CreateDirectory(drwExportDir);
-                var drwSpec=new D{
-                    {"template",dtpl},{"sheet_scale","auto"},{"first_angle",true},
-                    {"font",font},{"auto_dimensions",true},{"strip_dxf_watermark",stripDxf},
-                    {"formats",new object[]{"slddrw","pdf"}}
-                };
-                try{
-                    var drwRes=GenerateDrawingForDoc(pdoc,pf,drwSpec,drwExportDir,copyRoot==""?"":Path.Combine(copyRoot,"工程图"));
-                    drawingsCreated++;
-                    var drwFiles=(List<D>)drwRes["files"];
-                    foreach(var df in drwFiles){
-                        outList.Add(df);
+            WithPartConfiguration(pdoc,pcfg,()=>{
+                foreach(var fmt in fmts){
+                    C.Report("fab_pack.export",new{file=pf,config=pcfg,category=cat,format=fmt});
+                    string ext=fmt=="step"?".STEP":fmt=="stl"?".STL":".DXF";
+                    try{
+                        outList.Add(ExportSingleFile(pdoc,pStem,ext,catExportDir,catCopyDir,stripDxf));
                         exportedFiles++;
-                        // Also mirror PDF into 加工文件/<cat>/ per team standard
-                        if(CI.Equals(df.S("format",""),"pdf")){
-                            string srcPdf=df.S("job_path");
-                            string catPdf=Path.Combine(catExportDir,Base(pStem+".PDF"));
-                            File.Copy(srcPdf,catPdf,true);
-                            if(!String.IsNullOrEmpty(catCopyDir)){
-                                Directory.CreateDirectory(catCopyDir);
-                                File.Copy(srcPdf,Path.Combine(catCopyDir,Base(pStem+".PDF")),true);
+                    }catch(Exception ex)when(!(ex is JobError stop&&stop.Code=="cancelled")){
+                        errors++;
+                        outList.Add(new D{{"format",fmt},{"error",Err(ex)}});
+                    }
+                }
+                if(genDrw&&wantDrw){
+                    C.Report("fab_pack.drawing",new{file=pf,category=cat});
+                    string drwExportDir=Path.Combine(exportRoot,"工程图");
+                    Directory.CreateDirectory(drwExportDir);
+                    var drwSpec=new D{
+                        {"template",dtpl},{"sheet_scale","auto"},{"first_angle",true},
+                        {"font",font},{"auto_dimensions",true},{"strip_dxf_watermark",stripDxf},
+                        {"formats",new object[]{"slddrw","pdf"}}
+                    };
+                    try{
+                        var drwRes=GenerateDrawingForDoc(pdoc,pf,drwSpec,drwExportDir,copyRoot==""?"":Path.Combine(copyRoot,"工程图"));
+                        drawingsCreated++;
+                        var drwFiles=(List<D>)drwRes["files"];
+                        foreach(var df in drwFiles){
+                            outList.Add(df);
+                            exportedFiles++;
+                            // Also mirror PDF into 加工文件/<cat>/ per team standard
+                            if(CI.Equals(df.S("format",""),"pdf")){
+                                string srcPdf=df.S("job_path");
+                                string catPdf=Path.Combine(catExportDir,Base(pStem+".PDF"));
+                                File.Copy(srcPdf,catPdf,true);
+                                if(!String.IsNullOrEmpty(catCopyDir)){
+                                    Directory.CreateDirectory(catCopyDir);
+                                    File.Copy(srcPdf,Path.Combine(catCopyDir,Base(pStem+".PDF")),true);
+                                }
                             }
                         }
+                        row["drawing"]=new D{{"scale",drwRes["scale"]},{"views",((List<D>)drwRes["views"]).Count},{"auto_dimensions",drwRes["auto_dimensions"]}};
+                    }catch(Exception ex)when(!(ex is JobError stop&&stop.Code=="cancelled")){
+                        errors++;
+                        row["drawing_error"]=Err(ex);
                     }
-                    row["drawing"]=new D{{"scale",drwRes["scale"]},{"views",((List<D>)drwRes["views"]).Count},{"auto_dimensions",drwRes["auto_dimensions"]}};
-                }catch(Exception ex){
-                    row["drawing_error"]=Err(ex);
                 }
-            }
+            });
         }
 
         // Write BOM CSV (UTF-8 with BOM for Excel compatibility)
@@ -200,7 +209,7 @@ public sealed partial class Batch {
                     (r.N("each_kg")*1000.0).ToString("F2",System.Globalization.CultureInfo.InvariantCulture),
                     (r.N("total_kg")*1000.0).ToString("F2",System.Globalization.CultureInfo.InvariantCulture),
                     CsvEscape(r.S("reason")),
-                    ((List<D>)r["exports"]).Count.ToString()));
+                    ((List<D>)r["exports"]).Count(x=>!x.ContainsKey("error")).ToString()));
             }
             var utf8Bom=new UTF8Encoding(true);
             csvPath=Path.Combine(exportRoot,"加工BOM汇总.csv");
@@ -214,6 +223,7 @@ public sealed partial class Batch {
             {"file",file},{"config",Active(doc)},{"rebuilt",rebuilt},{"saved",false},
             {"out_dir",copyRoot},{"unique_parts",items.Length},{"processed_parts",processed},
             {"exported_files",exportedFiles},{"drawings_created",drawingsCreated},
+            {"complete",errors==0&&limited==0},{"errors",errors},{"skipped_limit",limited},
             {"categories",categoryCounts},{"total_kg",bom.N("total_kg")},
             {"bom_csv",csvOutPath??csvPath},{"items",manifestRows}
         };
@@ -221,7 +231,9 @@ public sealed partial class Batch {
         CheckDocs();
         string tag="fab-pack-"+(C.Index+1);
         C.SaveArtifact(tag,summaryObj);
+        Check(errors==0,"incomplete_fab_pack","加工包有 "+errors+" 项导出失败，见 "+tag+".json");
         return new{file,config=Active(doc),rebuilt,saved=false,unique_parts=items.Length,processed_parts=processed,
+            complete=limited==0,skipped_limit=limited,
             exported_files=exportedFiles,drawings_created=drawingsCreated,categories=categoryCounts,
             total_kg=bom.N("total_kg"),report=tag+".json"};
     }
