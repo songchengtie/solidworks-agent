@@ -1,6 +1,7 @@
 """Join the previous whole-assembly interference detector only on a proven identical scene."""
 
 from collections import Counter
+import math
 
 import records6 as db
 import geometry6
@@ -138,7 +139,9 @@ def apply_report(v, key, st, d):
     missing = scan.check_positions(
         {"context": {"instances": [v.nodes[i].row for i in v.instances]}}, report["components"]
     )
-    good, unknown = scan.validated_hits(report)
+    flags = []
+    good, unknown = scan.validated_hits(report, region_reasons=flags)
+    v.regions = region_rows(v, report["hits"], flags)
     doubtful = {tuple(sorted(x["names"])) for x in unknown}
     for names, vol in good.items():
         ids = pair_key(*(v.paths[n] for n in names))
@@ -263,10 +266,96 @@ def annotate_pairs(v, key, grouped):
         v.pairs[ids] = row
 
 
-def show(v, instance="root", uncertain=False, offset=0, limit=8, scope="all"):
+def region_rows(v, hits, reasons):
+    """Preserve the native report order, including unassigned and self hits."""
+    def finite(x):
+        return type(x) in (int, float) and math.isfinite(x)
+
+    rows = []
+    for index, (hit, flags) in enumerate(zip(hits, reasons, strict=True)):
+        names = hit["names"]
+        ids = [v.paths[n] for n in names]
+        scope = "unassigned"
+        if len(ids) == 2:
+            scope = "within" if ids[0] == ids[1] else "cross"
+        center = hit.get("centroid_mm")
+        if not (isinstance(center, list) and len(center) == 3 and all(finite(x) for x in center)):
+            center = None
+        body = hit.get("body_mm3")
+        reported = hit.get("reported")
+        stated = reported * 1e9 if finite(reported) else None
+        rows.append(dict(
+            index=index, names=names, ids=ids, scope=scope, centroid_mm=center,
+            body_mm3=body if finite(body) else None,
+            reported_mm3=stated if finite(stated) else None,
+            possible=hit.get("possible") if type(hit.get("possible")) is bool else None,
+            ignored=hit.get("ignored") if type(hit.get("ignored")) is bool else None,
+            reasons=flags,
+        ))
+    return rows
+
+
+def summarize_regions(rows):
+    """Count the whole filtered set before paging. A disputed pair has no trusted total."""
+    pairs = {}
+    within = set()
+    kinds = Counter()
+    flags = 0
+    for r in rows:
+        kinds[r["scope"]] += 1
+        flags += bool(r["reasons"])
+        if r["scope"] == "within":
+            within.add(r["ids"][0])
+        if r["scope"] == "cross":
+            pairs.setdefault(pair_key(*r["ids"]), []).append(r)
+    good = []
+    for items in pairs.values():
+        if all(r["pair_status"] == "overlap" and not r["reasons"]
+               and r["body_mm3"] is not None and r["body_mm3"] > 0 for r in items):
+            good.append(math.fsum(r["body_mm3"] for r in items))
+    return dict(
+        cross_regions=kinds["cross"], cross_pairs=len(pairs),
+        within_regions=kinds["within"], within_instances=len(within),
+        unassigned_regions=kinds["unassigned"], flagged_regions=flags,
+        review_cross_pairs=len(pairs) - len(good),
+        cross_pair_sum_mm3=math.fsum(good) if good and len(good) == len(pairs) else None,
+    )
+
+
+def show_regions(v, k, other, scope, offset, limit):
+    selected = v.subtree(k)
+    opposite = v.subtree(v.get(other).id) if other else None
+    ensure(opposite is None or selected.isdisjoint(opposite), "需要两个不相交的实例或子树")
+    rows = []
+    for row in v.regions:
+        ids = row["ids"]
+        if scope != "all" and scope != row["scope"]:
+            continue
+        if k != ROOT and selected.isdisjoint(ids):
+            continue
+        if opposite is not None and (row["scope"] != "cross" or opposite.isdisjoint(ids)):
+            continue
+        pair = v.detected.get(pair_key(*ids)) if row["scope"] == "cross" else None
+        status = pair.get("volume_status", "overlap") if pair else "review"
+        rows.append(dict(row, pair_status=status))
+    return v.result(
+        measured=v.scan is not None, scan=v.scan, regions=True, region_summary=summarize_regions(rows),
+        **page(rows, offset, limit),
+        meaning="region_summary 统计筛选后全部页。cross_pair_sum_mm3 只合计跨件对，可能重复计量。"
+                "无跨件对或任一跨件对待核时为空。index 从 0 数整装原始条目。reported_mm3 是报告值，body_mm3 是交叠体体积。"
+                "reasons 只针对本条，整对结论见 pair_status。centroid_mm 是装配坐标系形心，可能落在空处。"
+                "形心缺失时为空。条目数不等于零件对数，未报告不能排除交叠。",
+    )
+
+
+def show(v, instance="root", uncertain=False, offset=0, limit=8, scope="all", regions=False, other=""):
     k = v.get(instance).id
     ensure(scope in ("all", "cross", "within", "unassigned"), "scope 选 all、cross、within 或 unassigned")
-    ensure(uncertain or scope == "all", "scope 需要启用 uncertain")
+    ensure(not other or regions, "other 需要启用 regions")
+    if regions:
+        ensure(not uncertain, "原始区域和待核事项请分开查看")
+        return show_regions(v, k, other, scope, offset, limit)
+    ensure(uncertain or scope == "all", "scope 需要启用 uncertain 或 regions")
     selected = v.subtree(k)
     rows = []
     if uncertain:

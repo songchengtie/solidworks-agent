@@ -22,6 +22,7 @@ HELPTEXT = """SwModel v1.0.0   统一脚手架（建模、装配、感知、增�
   swmodel.cmd asm pairs JOB [ID [OTHER]]     只读已测实体对
   swmodel.cmd asm candidates JOB [--scope ID] [--other ID] [--direct]    空间范围筛查
   swmodel.cmd asm clashes JOB [--instance ID] [--uncertain --scope cross|within|all]   整装干涉证据
+  swmodel.cmd asm clashes JOB --regions [--instance ID --other ID] [--scope cross|within|all]   逐区形心与体积
   swmodel.cmd asm shapes JOB [--execute]     原生圆柱与显示网格
   swmodel.cmd asm collect JOB [--pair ID OTHER ...] [--execute]   一次启动做整装扫描、几何和可选测距
   swmodel.cmd asm shape-link JOB SHAPE_JOB   同源同姿态检查后登记几何
@@ -53,7 +54,8 @@ HELPTEXT = """SwModel v1.0.0   统一脚手架（建模、装配、感知、增�
   swmodel.cmd feedback [--job JOB] [--pr] [--out FILE]          生成脱敏 Issue/PR 草稿（不启动 SW，不自动提交）
   Issue: https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md
   PR:    https://github.com/songchengtie/solidworks-agent/compare
-  列表按 --offset 0 --limit 8 翻页，limit 范围 1 至 40。搜索会命中完整路径，找模块请加 --kind assembly。
+  用 --offset 0 --limit 8 翻页。asm 列表 1 至 40 条。其他命令请查各自的 --help。
+  asm find 搜索会命中完整路径，找模块请加 --kind assembly。
   空间坐标用总装 mm。测量与采集默认只写清单和校验。
   examples / recipes / describe / adapt / clash / learn / make / result / context / diagnose
   原改型命令已合并到 app/entry.py，用各命令 --help 查看参数。"""
@@ -112,7 +114,7 @@ def main(argv):
         "candidates",
     ):
         p.add_argument("--offset", type=int, default=0)
-        p.add_argument("--limit", type=int, default=8)
+        p.add_argument("--limit", type=int, default=8, help="每页 1 至 40 条，默认 8")
     if cmd == "list":
         p.add_argument("--text", default="")
         p.add_argument("--compatible-only", action="store_true")
@@ -148,6 +150,8 @@ def main(argv):
         p.add_argument("--direct", action="store_true")
     elif cmd == "clashes":
         p.add_argument("--instance", default="root")
+        p.add_argument("--regions", action="store_true")
+        p.add_argument("--other", default="")
         p.add_argument("--scope", default="all")
         p.add_argument("--uncertain", action="store_true")
     elif cmd == "shapes":

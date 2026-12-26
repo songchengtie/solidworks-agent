@@ -165,6 +165,18 @@ $partId = Read-Host "输入上表中的实例 id"
 
 `asm nearby JOB ID --within 5` 筛选包围盒之间距离下界不大于 5 mm 的邻件，斜面或空心件的实体距离可能更远。用 `asm pairs JOB ID OTHER` 读取两件的原生实测结果。未测时可用 `asm measure JOB ID OTHER --execute` 补测。按文件查看外部邻件会排除同文件范围内的内部配对，汇总为零仍需核对测量范围。
 
+### 查一对零件的每块交叠
+
+```powershell
+.\swmodel.cmd asm clashes JOB --regions --instance ID --other OTHER_ID --limit 20
+.\swmodel.cmd asm clashes JOB --regions --scope within
+```
+
+- 直接读取已登记整装报告中的原始条目，保留从 0 开始的 `index`。同一对可能有多块交叠。用两个互不重叠的子树或零件限定范围，或省略 `--other` 看与首个子树有关的全部原始条目。用 `--offset` 翻页。MCP 的 `assembly_clashes` 设置 `regions=true`，第二侧填 `other`。
+- `reported_mm3` 与 `body_mm3` 分别为整装干涉报告值和交叠体的实测值，`reasons` 只针对当前一条。整对可能有其他条目或局部结果与其冲突，须核对 `pair_status`。用 `--uncertain` 单独查看汇总疑点。相同实例内部的多个实体、无法归属的条目都保留。
+- `region_summary` 按筛选后的所有页统计。看 `cross_regions` 与 `cross_pairs` 区分区域数和零件对数，`within_regions` 与 `within_instances` 表示实例内部区域数和涉及的实例数。没有跨件记录或任一跨件对有待核项时，`cross_pair_sum_mm3` 为空。它按对汇总，多件相交可能重复计入。
+- `centroid_mm` 为该区在装配坐标系下的形心，空值表示位置不可用。环形或凹形交叠的形心可能在实体外。独立核验时先查点是否在两件内部。两向 STEP 求交输出均为有效实体也可能漏掉交叠区。
+
 ### 一次启动采集整装干涉、外形和配对
 
 对已重建、尚未登记整装干涉或外形的快照，可用一次 SolidWorks 会话顺序执行 `clash`、`shape` 和可选的 `pairs`。在同一个快照内查实例 ID。先看只读计划，再执行，并保留原命令供复核。

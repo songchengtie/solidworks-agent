@@ -188,9 +188,11 @@ def assembly_clashes(
     offset: int = 0,
     limit: int = 8,
     scope: str = "all",
+    regions: bool = False,
+    other: str = "",
 ) -> dict[str, Any]:
-    """按子树读 SW 静态交叠。体积存疑时可有局部正交叠证据。uncertain=true 查看疑点，scope 可选 cross 跨零件、within 同一零件内部、all 全部。measured=false 表示未做整装检测。"""
-    return clash6.show(opened(job), instance, uncertain, offset, limit, scope)
+    """按子树读 SW 静态交叠。uncertain=true 看疑点。regions=true 看原始分区、形心及跨页统计 region_summary，可用 other 限定与第二子树之间的交叠。两种模式分开用，scope 可选 cross 跨零件、within 同一零件内部、all 全部。形心可能在空处。measured=false 表示未做整装检测。"""
+    return clash6.show(opened(job), instance, uncertain, offset, limit, scope, regions, other)
 
 
 def assembly_preflight_report(job: str, file: str = "", kind: str = "",
