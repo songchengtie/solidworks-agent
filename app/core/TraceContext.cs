@@ -12,6 +12,7 @@ public sealed partial class Batch {
         public readonly List<D> instances=new List<D>(),mates=new List<D>(),impact=new List<D>(),
              issues=new List<D>(),patterns=new List<D>();
         public int scanned_mates=0,measured_mates=0;
+        public int group_reused_mates=0,partial_reused_mates=0;
         public void Issue(string scope,string reason,string detail){
             issues.Add(new D{{"scope",scope},{"reason",reason},{"detail",detail}});
         }
@@ -159,6 +160,7 @@ public sealed partial class Batch {
                         }
                         if(clean){
                             context.mates.Add(cached);
+                            context.partial_reused_mates++;
                             reusedCount++;
                             return;
                         }
@@ -296,6 +298,7 @@ public sealed partial class Batch {
                 if(sameOwner&&!dirtyGroups.Contains(mkey)){
                     var reused=oldMates;
                     context.mates.AddRange(reused);
+                    context.group_reused_mates+=reused.Count;
                     incBase.ReusedMateAssemblies++;
                     C.Report("trace.mates.reused",new{file,count=reused.Count});
                     continue;

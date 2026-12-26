@@ -35,6 +35,7 @@ if ($check.lock_state -eq 'absent') {
 </details>
 
 ## 一次检查多套装配的缺件
+
 ```powershell
 .\swmodel.cmd asm preflight refs01 'C:\CAD' 'A\Robot.SLDASM' 'B\Robot.SLDASM' --execute
 ```
@@ -42,6 +43,8 @@ if ($check.lock_state -eq 'absent') {
 省略 `--execute` 只看计划。执行时启动一次 SolidWorks，读取已存的引用，不打开模型。每套总装只在它所在的目录及子目录查件，适合像示例这样分目录存放的独立项目。总装共用上级目录里的零件时，这种检查会把它列为缺件。可改用以整个项目为源的 `asm capture` 核对。
 
 查看 `rows[].issues` 里的缺件或同名歧义。`blocked` 是存在这类问题的总装数。即使为 0，也还要打开模型检查配置、虚拟件、重建和配合。普通采集遇到缺件时，任务目录下的 `dependency-issues-N.json` 保存该步骤的完整诊断。
+
+`rows[].path_review` 单列跨目录和同名候选。它们不一定是错误，需核对实际加载路径，尤其要留意来自同一项目不同版本的同名文件。预检不会替换引用。
 
 ## 查装配关系
 
@@ -91,6 +94,8 @@ $partId = Read-Host "输入上表中的实例 id"
 ```powershell
 .\swmodel.cmd asm capture-incremental robot02 robot01 $src --rebuild auto --execute
 ```
+
+输入没变时，`auto` 可复用已重建的记录，`full` 仍会启动 SolidWorks 重建总装。需要完全独立的采集结果时，用新任务号执行 `asm capture`。
 
 如果返回 `reuse_unchanged`，继续用 `robot01`。生成了 `robot02`，就可以扫描新快照，分别对比配合和干涉。
 

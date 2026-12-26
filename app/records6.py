@@ -80,9 +80,10 @@ def preflight(job, source, files, execute=False):
     sealed(st)
     rows = snap.load(st, folder, "references-1.json")
     blocked = sum(bool(row["issues"]) for row in rows)
-    return dict(job=job, mode="preflight", assemblies=len(rows), blocked=blocked,
+    review = sum(bool(row["path_review"]) for row in rows)
+    return dict(job=job, mode="preflight", assemblies=len(rows), blocked=blocked, path_review=review,
                 opened=False, rows=rows, cad_release="not_assessed",
-                meaning="每个总装只查所在目录及子目录。只核已存引用，未打开模型，未证实配置、虚拟件或装配可用。")
+                meaning="每个总装只查所在目录及子目录。跨目录或同名候选单列，未打开模型，未证实实际路径、配置或虚拟件可用。")
 
 
 def capture(job, source, file, config, execute=False):
@@ -109,9 +110,13 @@ def capture_incremental(job, base_job, source, execute=False, rebuild="auto"):
     base_trace = (folder_base / "trace-1.json").resolve(strict=True)
     digest = st_base["record_hashes"]["trace-1.json"]
     ensure(sha(base_trace.read_bytes()) == digest, "基线 trace-1.json 摘要变化，禁止复用")
+    ensure(rebuild in ("auto", "full", "none"), "重建模式须为 auto、full 或 none")
+    # Use the sealed step result so the unchanged path need not parse a large trace.
+    rebuilt = snap.load(st_base, folder_base, "steps.json")[0]["result"]["rebuilt"] is True
     delta = source_delta(inputs_base, source)
-    if delta["mode"] == "reuse_unchanged":
-        return dict(mode="reuse_unchanged", base_job=base_job, file=file, config=config, delta=delta)
+    if delta["mode"] == "reuse_unchanged" and (rebuild == "none" or (rebuild == "auto" and rebuilt)):
+        return dict(mode="reuse_unchanged", base_job=base_job, file=file, config=config,
+                    rebuilt=rebuilt, delta=delta)
     path = HOME / "plans" / (check_id(job) + ".json")
     step = Job(job, source).trace(
         file,
@@ -120,8 +125,8 @@ def capture_incremental(job, base_job, source, execute=False, rebuild="auto"):
         mates=True,
         diagnostic=True,
         rebuild=rebuild,
-        base_trace=base_trace,
-        base_trace_sha256=digest,
+        base_trace=base_trace if rebuilt else "",
+        base_trace_sha256=digest if rebuilt else "",
     )
     result = submit(step, path, execute)
     if execute:

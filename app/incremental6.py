@@ -145,6 +145,7 @@ SKIP_DIRS = frozenset({".git", ".orca", "__pycache__", "tmp", ".ruff_cache"})
 def scan_cad_hashes(source_dir):
     """Hash all CAD files under source_dir using the same relative-path rules as Common.Inventory."""
     import hashlib
+    import stat
     from pathlib import Path
 
     root = Path(source_dir).resolve(strict=True)
@@ -152,13 +153,19 @@ def scan_cad_hashes(source_dir):
 
     def walk(folder):
         for item in sorted(folder.iterdir(), key=lambda p: p.name.casefold()):
-            if item.is_symlink():
+            info = item.lstat()
+            cad = item.suffix.lower() in CAD_EXTS and not item.name.startswith("~$")
+            attrs = getattr(info, "st_file_attributes", 0)
+            if stat.S_ISLNK(info.st_mode) or attrs & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                # Junctions are not symlinks. Match Common.Models and Inventory.
+                if cad and not attrs & stat.FILE_ATTRIBUTE_DIRECTORY:
+                    raise ValueError("不允许模型链接 " + str(item))
                 continue
-            if item.is_dir():
+            if stat.S_ISDIR(info.st_mode):
                 if item.name.casefold() in SKIP_DIRS:
                     continue
                 walk(item)
-            elif item.is_file() and item.suffix.lower() in CAD_EXTS and not item.name.startswith("~$"):
+            elif stat.S_ISREG(info.st_mode) and cad:
                 rel = item.relative_to(root).as_posix()
                 h = hashlib.sha256()
                 with item.open("rb") as f:

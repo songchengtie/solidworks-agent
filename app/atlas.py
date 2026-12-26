@@ -327,9 +327,14 @@ class Atlas:
             d = self.docs.get(node.doc)
             if not d or d.get("initial_config") != node.doc[1]:
                 self.issues.append(dict(kind="mate_config_unread", id=k))
-        if ctx["scanned_mates"] != ctx["measured_mates"] or ctx["measured_mates"] != self.definitions:
+        # Partial reuse still scans each feature. Whole-group reuse skips that scan.
+        scanned, measured = ctx["scanned_mates"], ctx["measured_mates"]
+        grouped, partial = ctx.get("group_reused_mates", 0), ctx.get("partial_reused_mates", 0)
+        if (min(scanned, measured, grouped, partial) < 0 or scanned != measured + partial
+                or scanned + grouped != self.definitions):
             self.issues.append(
-                dict(kind="mate_count_gap", scanned=ctx["scanned_mates"], measured=ctx["measured_mates"])
+                dict(kind="mate_count_gap", scanned=scanned, measured=measured,
+                     group_reused=grouped, partial_reused=partial)
             )
 
     def _audit(self, t):

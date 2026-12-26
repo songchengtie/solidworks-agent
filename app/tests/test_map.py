@@ -121,6 +121,40 @@ def view(s=None, digest="a"):
 
 
 class TestAssembly(unittest.TestCase):
+    def test_mate_reuse_counts_distinguish_skipped_groups_from_scanned_rows(self):
+        for scanned, measured, group, partial, gap in [
+            (0, 0, 3, 0, False), (3, 1, 0, 2, False), (2, 1, 1, 1, False),
+            (3, 1, 0, 1, True), (1, 1, 1, 0, True), (2, 2, 1, 1, True),
+        ]:
+            with self.subTest(scanned=scanned, measured=measured, group=group, partial=partial):
+                sample = scene()
+                sample["context"].update(scanned_mates=scanned, measured_mates=measured,
+                                         group_reused_mates=group, partial_reused_mates=partial)
+                alerts = [x for x in view(sample).issues if x["kind"] == "mate_count_gap"]
+                self.assertEqual(bool(alerts), gap)
+        legacy = scene()
+        legacy["context"].update(scanned_mates=0, measured_mates=0)
+        self.assertIn("mate_count_gap", [x["kind"] for x in view(legacy).issues])
+
+    def test_box_gap_matches_signed_overlap_on_boundary_and_diagonals(self):
+        import random
+
+        def check(a, b):
+            reference = math.sqrt(sum(min(v, 0) ** 2 for v in g.signed_overlap(a, b)))
+            self.assertEqual(g.gap(a, b), reference)
+            self.assertEqual(g.gap(b, a), reference)
+
+        box = [-2, -4, -6, 0, 0, 0]
+        for gap in (0, -1, g.TOL, math.nextafter(g.TOL, 0), math.nextafter(g.TOL, 1)):
+            check(box, [gap, -1, -1, 2, 2, 2])
+        check(box, [-1, -1, -1, -1, -1, -1])
+        check(box, [3, 4, 12, 4, 5, 13])
+        rng = random.Random(20261226)
+        for _ in range(1000):
+            a = [rng.uniform(-100, 100) for _ in range(3)]
+            b = [rng.uniform(-100, 100) for _ in range(3)]
+            check(a + [x + rng.random() * 50 for x in a], b + [x + rng.random() * 50 for x in b])
+
     def test_changed_root_is_not_reusable_with_unchanged_children(self):
         data = scene()
         for section in ("files", "records"):

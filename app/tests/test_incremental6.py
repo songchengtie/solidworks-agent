@@ -4,7 +4,40 @@ from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from incremental6 import invalidation_plan
+from incremental6 import invalidation_plan, scan_cad_hashes, source_delta
+
+
+class SourceInventoryTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "win32", "Windows directory junction")
+    def test_junction_does_not_add_external_cad(self):
+        import _winapi
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as tmp:
+            source, external = Path(tmp) / "src", Path(tmp) / "outside"
+            source.mkdir()
+            external.mkdir()
+            (source / "root.SLDASM").write_bytes(b"assembly")
+            (external / "child.SLDPRT").write_bytes(b"unrelated")
+            base = scan_cad_hashes(source)
+            link = source / "linked"
+            _winapi.CreateJunction(str(external), str(link))
+            try:
+                self.assertEqual(source_delta(base, source)["mode"], "reuse_unchanged")
+                self.assertEqual(scan_cad_hashes(source), base)
+            finally:
+                link.rmdir()
+
+    def test_nested_inputs_are_relative_and_case_insensitive_for_extensions(self):
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("sub/part.SldPrt", "sub/~$part.SLDPRT", "TMP/x.step", "old.txt"):
+                path = root / name
+                path.parent.mkdir(exist_ok=True)
+                path.write_bytes(b"model")
+            self.assertEqual(list(scan_cad_hashes(root)), ["sub/part.SldPrt"])
 
 
 class FakeView:

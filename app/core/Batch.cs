@@ -251,10 +251,11 @@ public sealed partial class Batch {
             foreach(var file in all.Select(RelPath)){
                 C.Report("dependencies.preflight",file);
                 var issues=new List<D>();
-                var links=StoredReferences(file,issues);
+                var review=new List<D>();
+                var links=StoredReferences(file,issues,review);
                 int embedded=links.Count(x=>x.B("embedded_candidate"));
                 if(issues.Count>0)blocked++;
-                rows.Add(new{file,references=links.Count,embedded_candidates=embedded,issues});
+                rows.Add(new{file,references=links.Count,embedded_candidates=embedded,issues,path_review=review});
             }
             C.SaveArtifact("references-"+(C.Index+1),rows);
             return new{assemblies=all.Length,blocked,opened=false};

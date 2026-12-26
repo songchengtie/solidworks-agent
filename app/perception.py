@@ -368,6 +368,7 @@ class View(Atlas):
         scope = self.get(parent)
         excluded = self.subtree(base.id) if base else set()
         candidates = self.subtree(scope.id) - excluded
+        origin = geo.center(box_mm)
         missing = []
         rows = []
         for i in candidates:
@@ -388,7 +389,7 @@ class View(Atlas):
                 delta if delta > geo.TOL else 0,
                 not measured,
                 not related,
-                math.dist(geo.center(box_mm), geo.center(n.screen_box)),
+                math.dist(origin, geo.center(n.screen_box)),
                 n.name,
             )
             rows.append((score, i, measured, related))

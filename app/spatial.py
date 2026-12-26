@@ -43,7 +43,12 @@ def overlap_capacity(a, b):
 
 
 def gap(a, b):
-    return math.sqrt(sum(min(v, 0) ** 2 for v in signed_overlap(a, b)))
+    """Shortest distance between two validated axis-aligned boxes."""
+    # Only disjoint axes contribute. This is the inner loop of nearby().
+    x = a[0] - b[3] if a[0] > b[3] else b[0] - a[3] if b[0] > a[3] else 0
+    y = a[1] - b[4] if a[1] > b[4] else b[1] - a[4] if b[1] > a[4] else 0
+    z = a[2] - b[5] if a[2] > b[5] else b[2] - a[5] if b[2] > a[5] else 0
+    return math.sqrt(sum((x ** 2, y ** 2, z ** 2)))
 
 
 def inside(point, box, tol=TOL):

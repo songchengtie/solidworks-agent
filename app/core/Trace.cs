@@ -100,6 +100,7 @@ public sealed partial class Batch {
             Check(CI.Equals(RelPath(root.S("file")),RelPath(step.S("file")))&&root.S("config")==activeConfig
                   &&root.Obj("scopes").B("all_loaded")&&root.Obj("scopes").B("full_mates"),
                   "bad_base_trace","增量基线需要同一总装、配置与完整配合");
+            if(!root.B("rebuilt"))return null;
             var b=new IncrementalBase{Path=path};
             foreach(var rec in root.Items("records",true)){
                 string f=rec.S("file"),cfg=rec.S("config",""),sha=rec.S("sha256","");
@@ -109,7 +110,14 @@ public sealed partial class Batch {
             var ctx=root.V("context") as D;
             if(ctx!=null){
                 foreach(var inst in ctx.Items("instances",true))b.Instances[inst.S("name")]=inst;
-                foreach(var m in ctx.Items("mates",true)){
+                var mateRows=ctx.Items("mates",true);
+                int scanned=ctx.I("scanned_mates",-1),measured=ctx.I("measured_mates",-1);
+                int grouped=ctx.I("group_reused_mates",0),partial=ctx.I("partial_reused_mates",0);
+                // Keep independently valid part records, but reread incomplete mate groups.
+                if(scanned<0||measured<0||grouped<0||partial<0||scanned!=measured+partial||
+                    scanned+grouped!=mateRows.Length||ctx.Items("issues",true).Any(x=>
+                        x.S("reason","").StartsWith("mate_",StringComparison.Ordinal)))return b;
+                foreach(var m in mateRows){
                     string key=m.S("file")+"|"+m.S("config","");
                     if(!b.MatesByAsm.TryGetValue(key,out var list))b.MatesByAsm[key]=list=new List<D>();
                     list.Add(m);
@@ -124,7 +132,7 @@ public sealed partial class Batch {
     }
     // Read stored references without asking Windows or SW to search other directories.
     // Names that look embedded are only candidates. CheckDocs verifies actual ancestry.
-    List<D> StoredReferences(string root,List<D> problems=null){
+    List<D> StoredReferences(string root,List<D> problems=null,List<D> reviews=null){
         var list=new List<D>();
         var seen=new HashSet<string>(CI);
         string workRoot=Path.GetFullPath(C.Work).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)+Path.DirectorySeparatorChar;
@@ -154,6 +162,16 @@ public sealed partial class Batch {
                 }
                 origins[name]=path;
                 string foundRel=available&&UnderDir(found,C.Work)?RelPath(Path.GetFullPath(found).Substring(workRoot.Length)):name;
+                if(reviews!=null&&available&&!embedded){
+                    bool across=!CI.Equals(Path.GetDirectoryName(file),Path.GetDirectoryName(foundRel));
+                    var choices=C.MatchingPaths(name,scope);
+                    if(across||choices.Length>1){
+                        var candidates=choices.Select(x=>RelPath(Path.GetFullPath(x).Substring(workRoot.Length)))
+                            .OrderBy(x=>x,CI).ToArray();
+                        reviews.Add(new D{{"file",file},{"name",name},{"candidate",foundRel},
+                            {"different_directory",across},{"alternatives",candidates}});
+                    }
+                }
                 list.Add(new D{{"file",file},{"name",name},{"stored_path",path},{"in_batch",available},
                     {"embedded_candidate",embedded},{"work_rel",available?foundRel:null}});
                 if(available&&!embedded&&new[]{".sldasm",".sldprt"}.Contains(Path.GetExtension(name),CI))q.Enqueue(foundRel);
@@ -186,7 +204,19 @@ public sealed partial class Batch {
         C.Report("trace.references",file);
         var stored=StoredReferences(file);
         long refs_ms=t.ElapsedMilliseconds;
-        var root=OpenReadCached(s,out bool wasRebuilt);
+        IModelDoc2 root;
+        bool wasRebuilt;
+        try{root=OpenReadCached(s,out wasRebuilt);}
+        catch(JobError ex) when(ex.Code=="open_failed"){
+            // A leaf found somewhere under the source may still fail the SW search order.
+            var indirect=stored.Where(x=>!x.B("embedded_candidate")&&x.B("in_batch")&&
+                !CI.Equals(Path.GetDirectoryName(x.S("file")),Path.GetDirectoryName(x.S("work_rel"))))
+                .Select(x=>new{owner=x.S("file"),candidate=x.S("work_rel")}).ToArray();
+            if(indirect.Length==0)throw;
+            string label="open-references-"+(C.Index+1);
+            C.Save(label,new{file,indirect});
+            throw new JobError(ex.Code,ex.Message+"，有 "+indirect.Length+" 条跨目录引用候选，需核实实际解析路径，见 "+label+".json");
+        }
         Check(root.IsOpenedReadOnly(),"not_readonly",file);
         long open_ms=t.ElapsedMilliseconds-refs_ms;
         C.Report("trace.rebuild",file);
@@ -296,6 +326,7 @@ public sealed partial class Batch {
             virtual_docs=records.Where(x=>x.owner!=null).Select(x=>x.file).Distinct(CI).Count(),patterns=records.Sum(x=>x.patterns.Count),
             stored=stored.Count,instances=context.instances.Count,scanned_mates=context.scanned_mates,
             measured_mates=context.measured_mates,
+            group_reused_mates=context.group_reused_mates,partial_reused_mates=context.partial_reused_mates,
             mates=context.mates.Count,impacts=context.impact.Count,issues,
             axial_gaps=context.mates.Count(x=>ActiveMate(x)&&(x.V("axial") as D)?.V("engagement") as string=="cannot_reach_selected_bore")};
         string tag="trace-"+(C.Index+1);

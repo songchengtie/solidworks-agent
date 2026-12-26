@@ -161,6 +161,11 @@ public sealed class RunContext {
     public string TryFindInWork(string nameOrRel,string storedHint=null,string scope=null){
         return FindInScope(nameOrRel,storedHint,scope,out _);
     }
+    public string[] MatchingPaths(string leaf,string scope){
+        EnsureWorkIndex();
+        if(!workByBase.TryGetValue(leaf,out var list))return Array.Empty<string>();
+        return list.Where(f=>(scope==null||UnderDir(f,scope))&&File.Exists(f)).ToArray();
+    }
     public string FindInScope(string nameOrRel,string storedHint,string scope,out bool ambiguous){
         ambiguous=false;
         if(String.IsNullOrWhiteSpace(nameOrRel))return null;
@@ -170,9 +175,8 @@ public sealed class RunContext {
         string direct=Path.Combine(folder,rel.Replace('/',Path.DirectorySeparatorChar));
         if(File.Exists(direct))return direct;
         if(!rel.Contains("/")){
-            EnsureWorkIndex();
-            if(workByBase.TryGetValue(rel,out var list)){
-                var alive=list.Where(f=>(scope==null||UnderDir(f,folder))&&File.Exists(f)).ToArray();
+            var alive=MatchingPaths(rel,scope);
+            if(alive.Length>0){
                 if(alive.Length==1)return alive[0];
                 ambiguous=alive.Length>1;
                 if(alive.Length>1&&!String.IsNullOrWhiteSpace(storedHint)){
