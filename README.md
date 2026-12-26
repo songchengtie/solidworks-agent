@@ -1,8 +1,8 @@
 # SolidWorks Agent
 
-ROBOCON 机械组长做给专业机械工程师的 **SOLIDWORKS 2024** 自动化引擎。
+由 ROBOCON 机械组长亲自操刀，主要面向专业机械设计（尤其是超大型装配体）的 **SOLIDWORKS 2024** 自动化引擎。
 
-让 Claude Code、Codex、Cursor 真正接手复杂机械任务——尤其是**千件级大型装配体**的改型、排查和出图。
+让 Claude Code、Codex、Cursor 真正接手复杂机械任务——千件级大装配的改型、排查、全定义建模与一键出图。
 
 [下载 v1.2.0](https://github.com/songchengtie/solidworks-agent/releases/download/v1.2.0/solidworks-agent-v1.2.0-win-x64.zip) · [中文使用指南](README.zh-CN.md) · [接入 MCP](README.zh-CN.md#接入-mcp) · [实测数据](docs/assembly-performance.zh-CN.md) · [提 Issue](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md) · [English](README.en.md)
 

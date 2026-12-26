@@ -1,8 +1,8 @@
 # SolidWorks Agent
 
-A **SOLIDWORKS 2024** automation engine built by a ROBOCON mechanical lead for working mechanical engineers.
+Built firsthand by a **ROBOCON mechanical lead** for **professional mechanical design—especially massive assemblies** in **SOLIDWORKS 2024**.
 
-It lets Claude Code, Codex, and Cursor take on real CAD jobs—especially modifying, checking, and exporting **1,000+ part assemblies**.
+It lets Claude Code, Codex, and Cursor take on real CAD jobs: modifying, checking, and exporting 1,000+ part assemblies.
 
 [Download v1.2.0](https://github.com/songchengtie/solidworks-agent/releases/download/v1.2.0/solidworks-agent-v1.2.0-win-x64.zip) · [中文首页](README.md) · [中文指南](README.zh-CN.md) · [Benchmarks](docs/assembly-performance.zh-CN.md) · [Report a bug](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md)
 
