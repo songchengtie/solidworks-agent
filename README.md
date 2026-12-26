@@ -49,19 +49,22 @@
 
 ---
 
-## 与主流 SolidWorks MCP 方案的定位差异
+## 与社区主流方案的定位差异
 
-目前 GitHub 上主流的 SolidWorks MCP 项目——包括 [alisamsam/Solidworks-MCP](https://github.com/alisamsam/Solidworks-MCP)、[vespo92/SolidworksMCP-TS](https://github.com/vespo92/SolidworksMCP-TS)、[andrewbartels1/SolidworksMCP-python](https://github.com/andrewbartels1/SolidworksMCP-python)、[hjbaard/SolidWorks-MCP](https://github.com/hjbaard/SolidWorks-MCP) 与 [soheil-mp/solidworks-mcp](https://github.com/soheil-mp/solidworks-mcp)——大多采用**跨进程 COM 直连当前运行中 SolidWorks 窗口**的交互式范式，适合单件建模、小型装配与实时窗口操控。
+目前 GitHub 上 SolidWorks AI 自动化社区主要有两条主流路线：
 
-SolidWorks Agent 面向**超大型装配体的多轮工程改版与交付验收**，核心路线差异如下：
+- **综合 CAD Skill 套件**：以目前社区规模最大的 [wzyn20051216/solidworks-automation-skill](https://github.com/wzyn20051216/solidworks-automation-skill) 为代表（覆盖 SolidWorks 零件与 GD&T 工程图、AutoCAD、OCCT 开放格式及 CAD Studio 桌面端），以及 [delancy827/solidworks-skills](https://github.com/delancy827/solidworks-skills)、[Haruhi764/OmniSolidWorks-Skill](https://github.com/Haruhi764/OmniSolidWorks-Skill) 等侧重知识库、单件与通用制图验证的方案。
+- **交互式 SolidWorks MCP**：如 [alisamsam/Solidworks-MCP](https://github.com/alisamsam/Solidworks-MCP)、[vespo92/SolidworksMCP-TS](https://github.com/vespo92/SolidworksMCP-TS)、[andrewbartels1/SolidworksMCP-python](https://github.com/andrewbartels1/SolidworksMCP-python)、[hjbaard/SolidWorks-MCP](https://github.com/hjbaard/SolidWorks-MCP) 等，主要面向单件建模、小型装配与活动窗口实时操控。
 
-| 维度 | 主流交互式 SolidWorks MCP | SolidWorks Agent |
-| --- | --- | --- |
-| **执行架构** | 跨进程 COM（Python / Node / 外部 C#）逐条调用 | **SolidWorks 进程内 C# 内核**批量执行（读取与落盘 `232 s → 2.4 s`） |
-| **运行与文件隔离** | 直接操作当前活动 SolidWorks 实例 | 独立隔离进程 + 工作副本执行，写后**独立进程冷复开验收** |
-| **超大型装配体查询** | 依赖当前打开文档，跨会话需重新遍历 | **持久化本地索引 + 增量重采**，关闭 SolidWorks 仍可 `1.7 ms` 跨会话检索 |
-| **改型干涉排查** | 单次静态干涉检测 | 隔离副本整装试装、**改前/改后按完整实例路径差量对比**与单变量回退归因 |
-| **工程交付链路** | 单件导出或常规工程图 | 国标工程图（BOM / 序号球 / 去水印 DXF）+ **按材料自动分拣加工包** |
+SolidWorks Agent 聚焦于**千件级超大型装配体的多轮改型、整装复核与加工交付**，定位差异如下：
+
+| 维度 | 综合 CAD Skill 套件 | 交互式 SolidWorks MCP | SolidWorks Agent |
+| --- | --- | --- | --- |
+| **核心定位** | 通用桌面 CAD 生态（多软件 / 开放格式 / 桌面工作台 / GD&T 审图） | 对话式实时操控当前 SolidWorks 窗口 | **超大型装配体多轮改型、复核与加工交付** |
+| **执行内核** | 多后端路由（Python COM / Add-in / OCCT 等） | 跨进程 COM（Python / Node / 外部 C#）逐条调用 | **单一免注册进程内 C# 内核**批量执行（读取落盘 `232 s → 2.4 s`） |
+| **千件级装配查询** | 侧重单件与常规结构变更追踪 | 依赖当前打开文档，换会话需重新遍历 | **持久化本地索引 + 哈希增量重采**，关 SW 仍可 `1.7 ms` 检索 |
+| **改型与干涉归因** | 单件回读与交付新鲜度门禁 | 单次静态干涉检查 | 隔离副本整装试装、**按实例路径差量对比**与单变量回退定位诱因 |
+| **交付与隔离** | 桌面端交付复核与多格式导出 | 直接操作当前会话与单件导出 | 独立进程冷复开全定义验收 + **按材料自动分拣加工包**（含去水印 DXF） |
 
 ---
 

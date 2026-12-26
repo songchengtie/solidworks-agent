@@ -49,19 +49,22 @@ Across the 23 parts with reference models, total volume deviation was `1.78%`, w
 
 ---
 
-## Positioning vs. Mainstream SolidWorks MCP Servers
+## Positioning vs. Existing SolidWorks AI Toolkits
 
-Most prominent SolidWorks MCP servers on GitHub—including [alisamsam/Solidworks-MCP](https://github.com/alisamsam/Solidworks-MCP), [vespo92/SolidworksMCP-TS](https://github.com/vespo92/SolidworksMCP-TS), [andrewbartels1/SolidworksMCP-python](https://github.com/andrewbartels1/SolidworksMCP-python), [hjbaard/SolidWorks-MCP](https://github.com/hjbaard/SolidWorks-MCP), and [soheil-mp/solidworks-mcp](https://github.com/soheil-mp/solidworks-mcp)—follow an interactive paradigm that drives a **live SolidWorks window over out-of-process COM**, which works well for single-part modeling, small assemblies, and direct window control.
+The SolidWorks AI automation ecosystem on GitHub currently follows two primary directions:
 
-SolidWorks Agent targets **multi-round revision workflows and release verification for massive assemblies**:
+- **Comprehensive CAD Skill Suites**: Led by the largest repository in this space, [wzyn20051216/solidworks-automation-skill](https://github.com/wzyn20051216/solidworks-automation-skill) (spanning SolidWorks parts and GD&T drawings, AutoCAD, headless OCCT formats, and the CAD Studio desktop app), alongside [delancy827/solidworks-skills](https://github.com/delancy827/solidworks-skills) and [Haruhi764/OmniSolidWorks-Skill](https://github.com/Haruhi764/OmniSolidWorks-Skill), which focus on knowledge bases, part workflows, and general drawing verification.
+- **Interactive SolidWorks MCP Servers**: Including [alisamsam/Solidworks-MCP](https://github.com/alisamsam/Solidworks-MCP), [vespo92/SolidworksMCP-TS](https://github.com/vespo92/SolidworksMCP-TS), [andrewbartels1/SolidworksMCP-python](https://github.com/andrewbartels1/SolidworksMCP-python), and [hjbaard/SolidWorks-MCP](https://github.com/hjbaard/SolidWorks-MCP), designed primarily for single-part modeling, small assemblies, and live control of the active window.
 
-| Dimension | Mainstream Interactive MCP Servers | SolidWorks Agent |
-| --- | --- | --- |
-| **Execution Architecture** | Out-of-process COM (Python / Node / external C#) per tool call | **In-process C# engine inside SolidWorks** for batched execution (`232 s → 2.4 s` traversal & serialization) |
-| **Process & File Isolation** | Operates directly on the active SolidWorks session | Isolated background process + working copy, with **independent cold-reopen verification** after writes |
-| **Massive Assembly Queries** | Tied to the open document; new sessions require re-traversal | **Persistent local index + incremental recapture**; `1.7 ms` cross-session lookups with SolidWorks closed |
-| **Revision Interference Checks** | Point-in-time static interference detection | Isolated trial-fit, **before/after diff by full instance path**, and single-variable dimension rollback attribution |
-| **Production Deliverables** | Individual exports or standard drawings | GB engineering drawings (BOM / balloons / watermark-stripped DXF) + **material-sorted fabrication packs** |
+SolidWorks Agent focuses specifically on **multi-round revision workflows, assembly-level verification, and fabrication delivery for 1,000+ part assemblies**:
+
+| Dimension | Comprehensive CAD Skill Suites | Interactive SolidWorks MCP Servers | SolidWorks Agent |
+| --- | --- | --- | --- |
+| **Primary Focus** | Broad desktop CAD ecosystem (multi-CAD / open formats / desktop studio / GD&T review) | Conversational live control of the active SolidWorks window | **Multi-round revisions, verification, and shop delivery for massive assemblies** |
+| **Execution Engine** | Multi-backend routing (Python COM / add-in / OCCT, etc.) | Out-of-process COM (Python / Node / external C#) per call | **Single registration-free in-process C# engine** (`232 s → 2.4 s` traversal & serialization) |
+| **1,000+ Part Queries** | Geared toward parts and standard structural diffs | Tied to the open document; re-traverses across sessions | **Persistent local index + hash-based incremental recapture** (`1.7 ms` lookup with SW closed) |
+| **Interference Attribution** | Part readback and delivery freshness gates | Point-in-time static interference checks | Isolated trial-fit, **full-path before/after volume diffs**, and single-variable rollback |
+| **Delivery & Isolation** | Desktop review gates and multi-format export | Direct edits on the live session and individual exports | Cold-reopen fully-defined verification + **material-sorted fabrication pack** (incl. watermark-stripped DXF) |
 
 ---
 
