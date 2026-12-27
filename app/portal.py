@@ -12,17 +12,19 @@ HELPTEXT = """SwModel v1.0.0   统一脚手架（建模、装配、感知、增�
   swmodel.cmd asm list [--text 名称] [--compatible-only]
   swmodel.cmd asm summary JOB
   swmodel.cmd asm review JOB [ID] [--scope occurrence|file|config]        模块及外部邻件汇总
-  swmodel.cmd asm find JOB 关键词 [--kind assembly] [--parent ID] [--direct]
+  swmodel.cmd asm find JOB [关键词] [--file FILE] [--config CONFIG] [--kind assembly] [--parent ID] [--direct]
   swmodel.cmd asm focus JOB ID               位置、复用次数与直接配合
   swmodel.cmd asm mate JOB MATE_ID           单个端点的面、特征与轴线
   swmodel.cmd asm impact JOB ID [--scope file|config|occurrence] [--show uses|interfaces|neighbours|branches|spatial|excluded]
   swmodel.cmd asm path JOB FROM TO           仅查有效配合链
-  swmodel.cmd asm nearby JOB ID [--within 5] [--parent ID]
+  swmodel.cmd asm nearby JOB ID [--within 5] [--parent ID]   按包围盒间隙下界筛候选
   swmodel.cmd asm nearby JOB --box X0 Y0 Z0 X1 Y1 Z1
   swmodel.cmd asm pairs JOB [ID [OTHER]]     只读已测实体对
   swmodel.cmd asm candidates JOB [--scope ID] [--other ID] [--direct]    空间范围筛查
   swmodel.cmd asm clashes JOB [--instance ID] [--uncertain --scope cross|within|all]   整装干涉证据
+  swmodel.cmd asm clashes JOB --regions [--instance ID --other ID] [--scope cross|within|all]   逐区形心与体积
   swmodel.cmd asm shapes JOB [--execute]     原生圆柱与显示网格
+  swmodel.cmd asm collect JOB [--pair ID OTHER ...] [--execute]   一次启动做整装扫描、几何和可选测距
   swmodel.cmd asm shape-link JOB SHAPE_JOB   同源同姿态检查后登记几何
   swmodel.cmd asm cylinders JOB ID [--role bore|outer] [--diameter 3.2]
   swmodel.cmd asm fits JOB ID [--scope file|config|occurrence] [--other ID] [--band 1] [--order gap|axial]
@@ -37,7 +39,7 @@ HELPTEXT = """SwModel v1.0.0   统一脚手架（建模、装配、感知、增�
   点选与出图使用相同参数，原图 1720×1180 左上为 (0,0)。绘图区 x=22..1293，y=100..1093。
   方向 iso / reverse / front / back / top / bottom / left / right。默认 isolated 只看选择，context 加邻件，xray 淡化遮挡物。
   swmodel.cmd asm view JOB --out FILE.png [--instance ID] [--around 40] [--highlight ID]
-  swmodel.cmd asm diff BEFORE AFTER [--show instances|mates|references|overlaps]
+  swmodel.cmd asm diff BEFORE AFTER [--show instances|mates|references|overlaps|excluded|pairs]
   swmodel.cmd asm invalidate BEFORE AFTER       增量缓存失效计划
   swmodel.cmd asm verify JOB                 复核源与采集文件
   swmodel.cmd asm preflight-report JOB [FILE.SLDASM] [--kind missing|missing_configuration|ambiguous|indirect|duplicates]  核验预检结果并查看同名候选
@@ -52,7 +54,8 @@ HELPTEXT = """SwModel v1.0.0   统一脚手架（建模、装配、感知、增�
   swmodel.cmd feedback [--job JOB] [--pr] [--out FILE]          生成脱敏 Issue/PR 草稿（不启动 SW，不自动提交）
   Issue: https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md
   PR:    https://github.com/songchengtie/solidworks-agent/compare
-  列表按 --offset 0 --limit 8 翻页，limit 范围 1 至 40。搜索会命中完整路径，找模块请加 --kind assembly。
+  用 --offset 0 --limit 8 翻页。asm 列表 1 至 40 条。其他命令请查各自的 --help。
+  asm find 搜索会命中完整路径，找模块请加 --kind assembly。
   空间坐标用总装 mm。测量与采集默认只写清单和校验。
   examples / recipes / describe / adapt / clash / learn / make / result / context / diagnose
   原改型命令已合并到 app/entry.py，用各命令 --help 查看参数。"""
@@ -111,7 +114,7 @@ def main(argv):
         "candidates",
     ):
         p.add_argument("--offset", type=int, default=0)
-        p.add_argument("--limit", type=int, default=8)
+        p.add_argument("--limit", type=int, default=8, help="每页 1 至 40 条，默认 8")
     if cmd == "list":
         p.add_argument("--text", default="")
         p.add_argument("--compatible-only", action="store_true")
@@ -123,7 +126,9 @@ def main(argv):
         p.add_argument("instance", nargs="?", default="root")
         p.add_argument("--scope", default="file")
     elif cmd == "find":
-        p.add_argument("text", nargs="?", default="")
+        p.add_argument("text", nargs="?", default="", help="关键词在路径、文件和配置中按子串查找")
+        p.add_argument("--file", help="精确文件名，带目录时匹配完整相对路径，忽略大小写")
+        p.add_argument("--config", help="精确配置名，区分大小写")
         p.add_argument("--kind", default="all")
         p.add_argument("--direct", action="store_true")
     elif cmd == "mate":
@@ -137,13 +142,16 @@ def main(argv):
     elif cmd == "nearby":
         p.add_argument("instance", nargs="?", default="")
         p.add_argument("--box", dest="box_mm", type=float, nargs=6)
-        p.add_argument("--within", dest="within_mm", type=float, default=0.0)
+        p.add_argument("--within", dest="within_mm", type=float, default=0.0,
+                       help="包围盒间隙下界的上限（毫米）。候选的实体实测距离可能更大，用 pairs 复核。")
     elif cmd == "candidates":
         p.add_argument("--scope", default="root")
         p.add_argument("--other", default="")
         p.add_argument("--direct", action="store_true")
     elif cmd == "clashes":
         p.add_argument("--instance", default="root")
+        p.add_argument("--regions", action="store_true")
+        p.add_argument("--other", default="")
         p.add_argument("--scope", default="all")
         p.add_argument("--uncertain", action="store_true")
     elif cmd == "shapes":
@@ -187,7 +195,7 @@ def main(argv):
     elif cmd == "diff":
         p.add_argument("before")
         p.add_argument("after")
-        p.add_argument("--show", default="instances")
+        p.add_argument("--show", default="instances", help="instances、mates、references、overlaps、excluded（整装排除路径和两侧原因）或 pairs（局部实测和待核项，默认实例页附配对计数）")
     elif cmd == "invalidate":
         p.add_argument("before")
         p.add_argument("after")
@@ -250,6 +258,13 @@ def main(argv):
         p.add_argument("--rebuild", default="auto", choices=["auto", "full", "none"])
         p.add_argument("--execute", action="store_true")
         return db.capture_incremental(**vars(p.parse_args(argv[2:])))
+    elif cmd == "collect":
+        import geometry6
+
+        p.add_argument("--pair", dest="requests", action="append", nargs=2, metavar=("ID", "OTHER"),
+                       help="可重复指定最多 48 对已解析的零件，省略时只做整装干涉和几何采集")
+        p.add_argument("--execute", action="store_true", help="执行核验通过的计划，默认只列计划")
+        return geometry6.run(**vars(p.parse_args(argv[2:])))
     elif cmd == "measure":
         p.add_argument("ids", nargs="*")
         p.add_argument("--pair", action="append", nargs=2)

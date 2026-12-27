@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from contextlib import contextmanager
 from pathlib import Path
 from functools import lru_cache
 
@@ -11,6 +12,7 @@ from atlas import VERSION, page
 import snapshot as snap
 from snapshot import ensure, encode, sha, unjson
 from swplan import Job, check_id, command, query
+import geometry6
 
 HERE = Path(__file__).resolve().parent
 HOME = Path(os.environ.get("SWASM_HOME", os.path.join(os.environ.get("LOCALAPPDATA", "."), "SwJob", "asm"))).resolve()
@@ -173,7 +175,7 @@ def capture_ready(info):
     return bool(info.get("inproc_ready") and info.get("lock_state") == "free")
 
 
-def submit(step, path, execute, exe=EXE):
+def submit(step, path, execute, exe=EXE, *, combined=False):
     job = step.data["id"]
     folder = Path(step.data["source"])
     ensure(
@@ -181,11 +183,17 @@ def submit(step, path, execute, exe=EXE):
         "工位必须设在参考目录之外",
     )
     ensure(not (snap.HOME / "jobs" / job).exists(), "任务号已存在。成功任务可 register，失败任务先核对记录")
+    rows = step.data["steps"]
+    if combined:
+        ensure(rows and isinstance(rows[0], dict), "无联合采集步骤")
+        geometry6.validate_steps(rows, rows[0].get("file"), rows[0].get("config"))
+    else:
+        ensure(len(rows) == 1, "必须是单步只读检查")
+    ops = [row["op"] for row in rows]
     p = step.submit(path, exe=exe)
-    op = step.data["steps"][0]["op"]
     ensure(
-        p["exit_code"] == 0 and not p["cold_reopen"] and p["planned_writes"] == [] and p["steps"] == [op],
-        p.get("error", "必须是单步只读检查"),
+        p["exit_code"] == 0 and not p["cold_reopen"] and p["planned_writes"] == [] and p["steps"] == ops,
+        p.get("error", "原生只读计划与请求步骤不一致"),
     )
     if not execute:
         return dict(
@@ -197,6 +205,8 @@ def submit(step, path, execute, exe=EXE):
     # the legacy entry have both run cleanly with the resident PID, so gate on
     # bridge and legacy-lock readiness instead of PID count.
     ensure(capture_ready(info), "锁占用或本机桥未就绪，本次不提交")
+    if combined:
+        ensure(not info["pids"], "整装干涉检测要求工位空闲")
     st = command("run", path, exe=exe)
     ensure(
         st["exit_code"] == 0 and st["state"] == "succeeded" and st["hash"] == p["sha256"],
@@ -257,15 +267,66 @@ def signature(path):
     return path.as_posix(), s.st_size, s.st_mtime_ns, s.st_ctime_ns, s.st_ino
 
 
+def collection_path(job):
+    return HOME / "collections" / (check_id(job) + ".json")
+
+
+@contextmanager
+def publishing(job):
+    """Only serialize the final pointer check and write. No CAD call or report read here."""
+    marker = collection_path(job).with_suffix(".publishing")
+    marker.parent.mkdir(exist_ok=True, parents=True)
+    with marker.open("a+b") as handle:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise ValueError("此快照正在登记或目录不可用，稍后请用原命令重试") from exc
+        yield  # Closing the handle releases ownership, including on process exit.
+
+
+def register_single(job, kind, record):
+    ensure(kind in ("shapes", "scans"), "仅允许登记几何或整装干涉")
+    with publishing(job):
+        ensure(not collection_path(job).exists(), "已有联合采集登记，保留原记录")
+        freeze(evidence_link(job, kind), record)
+
+
+def evidence_link(job, kind, key=None):
+    """One collect stamp represents every role in that sealed native job."""
+    combined = collection_path(job)
+    normal = (HOME / kind / check_id(job) / (check_id(key) + ".json") if kind == "pairs"
+              else HOME / kind / (check_id(job) + ".json"))
+    if not combined.exists():
+        return normal
+    if kind == "pairs" and unjson(combined.read_bytes())["job"] != key:
+        return normal
+    ensure(not normal.exists(), "单步和联合采集登记发生冲突，请检查留存的证据")
+    return combined
+
+
 def pair_files(job):
-    folder = HOME / "pairs" / job
-    if not folder.exists():
-        return ()
+    folder = HOME / "pairs" / check_id(job)
+    keys = [check_id(item.stem) for item in folder.glob("*.json")]
+    combined = collection_path(job)
+    if combined.exists():
+        record = unjson(combined.read_bytes())
+        key = check_id(record["job"])
+        st, _, h = read_state(key)
+        ensure(h == record["state_sha"] and "shape-2.json" in st["record_hashes"],
+               "联合采集登记与原生记录不符")
+        if "pairs-3.json" in st["record_hashes"]:
+            keys.append(key)
     rows = []
-    for item in sorted(folder.glob("*.json")):
-        key = check_id(item.stem)
-        _, d, h = read_state(key)
-        rows.append((key, h, signature(item), signature(d / "pairs-1.json")))
+    for key in sorted(keys):
+        st, d, h = read_state(key)
+        item = evidence_link(job, "pairs", key)
+        rows.append((key, h, signature(item), signature(d / geometry6.artifact(st, "pairs"))))
     return tuple(rows)
 
 
@@ -326,7 +387,7 @@ def current(job):
     seen = []
     for key, old, _, _ in paired:
         native_status(key, len(inputs))
-        record = unjson((HOME / "pairs" / job / (key + ".json")).read_bytes())
+        record = unjson(evidence_link(job, "pairs", key).read_bytes())
         ensure(record == dict(job=key, state_sha=old, trace_sha=view.seed), "配对记录与快照不符")
         pairs6.check_report(view, key, old, inputs, meta["sw"])
         seen.append(key)
@@ -339,6 +400,7 @@ def current(job):
         and signature(folder / "trace-1.json") == revision
         and pair_files(job) == paired
         and clash6.pointer(job) == scan
+        and shape6.pointer(view) == shape
         and seen == view.pair_jobs
         and (view.scan or {}).get("job") == (scan[0] if scan else None),
         "复核期间证据有变化，请重新复核",

@@ -29,9 +29,11 @@ def assembly_find(
     direct: bool = False,
     offset: int = 0,
     limit: int = 8,
+    file: str | None = None,
+    config: str | None = None,
 ) -> dict[str, Any]:
-    """在完整路径、文件与配置中用空格分词检索。parent 可缩到某模块，direct 只看直接子项。kind 可选 assembly、part、mobile、hidden、missing、fixed、pattern、virtual。返回 ID 仅在这一份快照内有效。"""
-    return opened(job).find(text, parent, kind, direct, offset, limit)
+    """text 按子串检索装配路径、文件和配置。file 精确匹配文件名或带目录的相对路径，忽略大小写。config 区分大小写。parent 限制范围，direct 只看直接子项。kind 可选 assembly、part、mobile、hidden、missing、fixed、pattern、virtual。ID 仅限本快照。"""
+    return opened(job).find(text, parent, kind, direct, offset, limit, file=file, config=config)
 
 
 def assembly_review(
@@ -129,7 +131,7 @@ def assembly_nearby(
 def assembly_pairs(
     job: str, instance: str = "", other: str = "", offset: int = 0, limit: int = 8
 ) -> dict[str, Any]:
-    """读已登记的两零件静态最短距离、最近点、交叠体积。只查原生证据，空列表表示没有测过。"""
+    """读两零件静态距离、最近点和局部体积。空列表表示没测。whole_scan 为整装对照。positive_but_conflicting_volume 只确认有交叠，体积有分歧。"""
     return pairs6.show(opened(job), instance, other, offset, limit)
 
 
@@ -151,7 +153,7 @@ def assembly_issues(job: str, kind: str = "", offset: int = 0, limit: int = 8) -
 def assembly_diff(
     before: str, after: str, show: str = "instances", offset: int = 0, limit: int = 8
 ) -> dict[str, Any]:
-    """同名同根配置两次采集的差异。show 选 instances、mates、references 或 overlaps。引用按记录特征统计增减行。结果附带保守缓存失效计划。"""
+    """同名同根配置两次采集的差异。show 选 instances、mates、references、overlaps、excluded 或 pairs。默认有配对记录即附 pair_comparison，pairs 按容差比较局部测距并分列单侧、未知和整装争议。excluded 列出被整装差值排除的路径组合及两侧原因，空的 overlaps 不代表均可比。引用按记录特征统计增减行。结果附带保守缓存失效计划。"""
     return compare(opened(before), opened(after), show, offset, limit)
 
 
@@ -168,6 +170,7 @@ def assembly_invalidate(before: str, after: str) -> dict[str, Any]:
         "changed_reference_features": result["changed_reference_features"],
         "overlap_changes": result["overlap_comparison"].get("changes", 0),
         "overlap_comparison": result["overlap_comparison"],
+        **({"pair_comparison": result["pair_comparison"]} if "pair_comparison" in result else {}),
         "cache_plan": result["cache_plan"],
     }
 
@@ -186,9 +189,11 @@ def assembly_clashes(
     offset: int = 0,
     limit: int = 8,
     scope: str = "all",
+    regions: bool = False,
+    other: str = "",
 ) -> dict[str, Any]:
-    """按子树读 SW 静态交叠。体积存疑时可有局部正交叠证据。uncertain=true 查看疑点，scope 可选 cross 跨零件、within 同一零件内部、all 全部。measured=false 表示未做整装检测。"""
-    return clash6.show(opened(job), instance, uncertain, offset, limit, scope)
+    """按子树读 SW 静态交叠。uncertain=true 看疑点。regions=true 看原始分区、形心及跨页统计 region_summary，可用 other 限定与第二子树之间的交叠。两种模式分开用，scope 可选 cross 跨零件、within 同一零件内部、all 全部。形心可能在空处。measured=false 表示未做整装检测。"""
+    return clash6.show(opened(job), instance, uncertain, offset, limit, scope, regions, other)
 
 
 def assembly_preflight_report(job: str, file: str = "", kind: str = "",

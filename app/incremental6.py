@@ -28,7 +28,7 @@ STATE_CHANGES = frozenset(
 )
 
 
-def invalidation_plan(before, after, instances, mates, overlap_detail, overlap_rows, references=()):
+def invalidation_plan(before, after, instances, mates, overlap_detail, overlap_rows, references=(), *, pair_stats=None):
     """Return a deterministic, conservative reuse/invalidations decision.
 
     ``instances`` and ``mates`` are the rows already produced by ``delta6``.
@@ -103,6 +103,23 @@ def invalidation_plan(before, after, instances, mates, overlap_detail, overlap_r
         reasons.add("overlap_changes")
     if uncertain:
         reasons.add("overlap_exclusions")
+    scan_scope_changed = overlap_detail.get("before_measured") != overlap_detail.get("after_measured")
+    if scan_scope_changed:
+        reasons.add("overlap_coverage_changed")
+
+    # A repeatable unknown is still not a measured clearance. Only the
+    # observations are invalidated here, not the underlying document cache.
+    pairs = pair_stats or {}
+    pair_reasons = {
+        "pair_coverage_changed": pairs.get("before_only") or pairs.get("after_only"),
+        "pair_reference_changed": pairs.get("reference_changed"),
+        "pair_unknown": pairs.get("unknown"),
+        "pair_scan_review": pairs.get("scan_review"),
+        "pair_changes": pairs.get("changed"),
+    }
+    recheck_pairs = any(pair_reasons.values())
+    reasons.update(k for k, value in pair_reasons.items() if value)
+    recheck_scan = uncertain or scan_scope_changed or pairs.get("scan_review")
 
     # A changed boundary or an unpaired path cannot safely reuse dependent
     # records. The caller already enforces same root file and configuration.
@@ -123,7 +140,7 @@ def invalidation_plan(before, after, instances, mates, overlap_detail, overlap_r
         invalidated = ["trace", "mates", "pairs", "shapes", "clashes"]
         mode = "full_reread"
         fallback = True
-    elif not root_changed and not instances and not mates and not references and not overlap_rows and not uncertain:
+    elif not (root_changed or instances or mates or references or overlap_rows or recheck_scan or recheck_pairs):
         invalidated = []
         mode = "reuse_unchanged"
         fallback = False
@@ -131,9 +148,11 @@ def invalidation_plan(before, after, instances, mates, overlap_detail, overlap_r
         invalidated = ["trace"] if root_changed or instances or mates or references else []
         if mates or geometry or state:
             invalidated.extend(("mates", "pairs"))
+        elif recheck_pairs:
+            invalidated.append("pairs")
         if geometry:
             invalidated.append("shapes")
-        if geometry or state or overlap_rows or uncertain:
+        if geometry or state or overlap_rows or recheck_scan:
             invalidated.append("clashes")
         # Preserve order while removing duplicates.
         invalidated = list(dict.fromkeys(invalidated))
@@ -153,11 +172,12 @@ def invalidation_plan(before, after, instances, mates, overlap_detail, overlap_r
         "context_parts": sorted(context_parts),
         "reusable_documents": doc_rows(all_docs - affected_docs),
         "reasons": sorted(reasons),
-        "meaning": "只复用未受影响且已对齐的记录；无法证明实例对齐时退回全量重读。",
+        "meaning": "只复用未受影响且已对齐的记录。无法证明实例对齐时退回全量重读。"
+                   "局部未知或存疑的配对不能当作已确认结果复用，文件本身仍可独立复用。",
     }
 
 
-CAD_EXTS = frozenset({".sldasm", ".sldprt", ".slddrw", ".stp", ".step", ".x_t", ".x_b"})
+CAD_EXTS = (".sldasm", ".sldprt", ".slddrw", ".stp", ".step", ".x_t", ".x_b")
 SKIP_DIRS = frozenset({".git", ".orca", "__pycache__", "tmp", ".ruff_cache"})
 
 
@@ -173,7 +193,8 @@ def scan_cad_hashes(source_dir):
     def walk(folder):
         for item in sorted(folder.iterdir(), key=lambda p: p.name.casefold()):
             info = item.lstat()
-            cad = item.suffix.lower() in CAD_EXTS and not item.name.startswith("~$")
+            # Path.GetExtension(".STEP") returns ".STEP", unlike pathlib's suffix.
+            cad = item.name.lower().endswith(CAD_EXTS) and not item.name.startswith("~$")
             attrs = getattr(info, "st_file_attributes", 0)
             if stat.S_ISLNK(info.st_mode) or attrs & stat.FILE_ATTRIBUTE_REPARSE_POINT:
                 # Junctions are not symlinks. Match Common.Models and Inventory.
@@ -199,16 +220,13 @@ def scan_cad_hashes(source_dir):
 def source_delta(base_inputs, source_dir):
     """Compare sealed input.json hashes against current source_dir without starting SOLIDWORKS."""
     current = scan_cad_hashes(source_dir)
-    base_ci = {k.casefold(): (k, v) for k, v in base_inputs.items()}
-    cur_ci = {k.casefold(): (k, v) for k, v in current.items()}
-    added = sorted(cur_ci[k][0] for k in cur_ci.keys() - base_ci.keys())
-    removed = sorted(base_ci[k][0] for k in base_ci.keys() - cur_ci.keys())
-    changed = sorted(
-        cur_ci[k][0]
-        for k in cur_ci.keys() & base_ci.keys()
-        if cur_ci[k][1].casefold() != base_ci[k][1].casefold()
-    )
-    unchanged = len(cur_ci.keys() & base_ci.keys()) - len(changed)
+    # Native verification compares inventory entries by exact relative spelling.
+    # Full Unicode case folding can collapse separate Windows files (ß and ss).
+    common = current.keys() & base_inputs.keys()
+    added = sorted(current.keys() - base_inputs.keys())
+    removed = sorted(base_inputs.keys() - current.keys())
+    changed = sorted(k for k in common if current[k].lower() != base_inputs[k].lower())
+    unchanged = len(common) - len(changed)
     mode = "reuse_unchanged" if not (added or removed or changed) else "incremental_reread"
     return {
         "mode": mode,

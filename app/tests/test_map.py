@@ -621,6 +621,43 @@ class TestAssembly(unittest.TestCase):
         self.assertRaises(ValueError, triangle_data, "wrong", blob)
         self.assertRaises(ValueError, triangle_data, key, base64.b64encode(gzip.compress(raw) * 2).decode())
 
+    def test_exact_file_and_configuration_filters(self):
+        v = view()
+        self.assertEqual(v.find(file="b.sldprt")["total"], 2)
+        self.assertEqual(v.find(text="arm-1", file="B.SLDPRT", config="A")["total"], 1)
+        self.assertEqual(v.find(parent="arm-2", file="b.SLDPRT", direct=True)["total"], 1)
+        self.assertEqual(v.find(file="b.SLDPRT", kind="assembly")["total"], 0)
+        self.assertEqual(v.find(config="a")["total"], 0)
+        self.assertNotIn("filters", v.find("wall"))
+        for args in (dict(file=""), dict(config="  "), dict(config=True), dict(file=5)):
+            with self.assertRaises(ValueError):
+                v.find(**args)
+        a,b,c = (v.get(p) for p in ("arm-1/bolt-1", "arm-2/bolt-1", "case-1"))
+        for node, name in ((a, "x/8.SLDPRT"), (b, "y/8.SLDPRT"), (c, "y/18.SLDPRT")):
+            node.row["file"] = name
+            node.search = name.lower()
+        self.assertEqual(v.find("8.SLDPRT")["total"], 3)
+        page = v.find(file="8.SLDPRT", limit=1)
+        self.assertEqual(page["total"], 2)
+        self.assertEqual(page["filters"]["file_count"], 2)
+        self.assertEqual(page["filters"]["files"], ["x/8.SLDPRT", "y/8.SLDPRT"])
+        self.assertEqual(v.find(file=r"Y\8.sldprt")["rows"][0]["id"], b.id)
+        self.assertEqual(v.find(file="y/8.SLDPRT",config="a")["total"], 0)
+        self.assertEqual(v.find(file="8")["total"], 0)
+
+    def test_file_filter_cli_and_server(self):
+        import portal
+        import server6
+        from unittest.mock import patch
+
+        v = view()
+        with patch.object(server6, "opened", return_value=v):
+            cmd = portal.main(["asm", "find", "sample", "--file", "b.SLDPRT", "--config", "A"])
+            api = server6.assembly_find("sample", file="b.SLDPRT", config="A")
+            self.assertEqual(cmd, api)
+            self.assertEqual(api["total"], 2)
+            self.assertEqual(api["filters"]["document_config_count"], 1)
+
     def test_solid_evidence(self):
         v = view()
         a = v.get("arm-1/bolt-1")

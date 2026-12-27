@@ -157,6 +157,58 @@ $partId = Read-Host "输入上表中的实例 id"
 .\swmodel.cmd asm diff robot01 robot02 --show overlaps
 ```
 
+### 按文件名和配置找实例
+
+`asm find JOB 8.SLDPRT` 按子串检索，也可能找到 `18.SLDPRT`。只找前一个文件可用 `asm find JOB --file 8.SLDPRT`。重名时先看 `filters.file_count` 和 `filters.files`，再传带目录的完整相对路径，例如 `asm find JOB --file "module/8.SLDPRT" --config "A"`。文件忽略大小写，配置区分大小写，支持与关键词、父级和类型筛选同时使用。返回的实例 ID 只适用于当前快照。
+
+### 邻件候选与实测距离
+
+`asm nearby JOB ID --within 5` 筛选包围盒之间距离下界不大于 5 mm 的邻件，斜面或空心件的实体距离可能更远。用 `asm pairs JOB ID OTHER` 读取两件的原生实测结果。未测时可用 `asm measure JOB ID OTHER --execute` 补测。按文件查看外部邻件会排除同文件范围内的内部配对，汇总为零仍需核对测量范围。
+
+### 查一对零件的每块交叠
+
+```powershell
+.\swmodel.cmd asm clashes JOB --regions --instance ID --other OTHER_ID --limit 20
+.\swmodel.cmd asm clashes JOB --regions --scope within
+```
+
+- 直接读取已登记整装报告中的原始条目，保留从 0 开始的 `index`。同一对可能有多块交叠。用两个互不重叠的子树或零件限定范围，或省略 `--other` 看与首个子树有关的全部原始条目。用 `--offset` 翻页。MCP 的 `assembly_clashes` 设置 `regions=true`，第二侧填 `other`。
+- `reported_mm3` 与 `body_mm3` 分别为整装干涉报告值和交叠体的实测值，`reasons` 只针对当前一条。整对可能有其他条目或局部结果与其冲突，须核对 `pair_status`。用 `--uncertain` 单独查看汇总疑点。相同实例内部的多个实体、无法归属的条目都保留。
+- `region_summary` 按筛选后的所有页统计。看 `cross_regions` 与 `cross_pairs` 区分区域数和零件对数，`within_regions` 与 `within_instances` 表示实例内部区域数和涉及的实例数。没有跨件记录或任一跨件对有待核项时，`cross_pair_sum_mm3` 为空。它按对汇总，多件相交可能重复计入。
+- `centroid_mm` 为该区在装配坐标系下的形心，空值表示位置不可用。环形或凹形交叠的形心可能在实体外。独立核验时先查点是否在两件内部。两向 STEP 求交输出均为有效实体也可能漏掉交叠区。
+
+### 比较两个快照的配对测量
+
+`swmodel.cmd asm diff BEFORE AFTER --show pairs --limit 8` 或只读 MCP `assembly_diff(before, after, show="pairs")`。按两端完整安装位路径对齐，路径相同还要核对引用文件和配置。只比已登记的静态测量，未采集的对不推断结果。
+
+- 任一快照有配对测量时，默认实例页附 `pair_comparison`，用 `--show pairs` 查看 `listed` 条配对明细。实例页的 `total` 仍统计变化的实例数，配对页的 `total` 统计待看的配对数。
+- `pair_comparison` 统计所有页。单边有记录、引用变更、局部未知、整装争议、等价和变化互斥计数。等价对省略明细。局部读数明确且没有已知整装争议时才列变化量，按后减前计算。未做整装检测时只比较局部，见 `before_scan`、`after_scan`。
+- `matching_status` 和 `matching_readings` 统计同引用局部状态一致和读数在容差内复现的对数，可能包括两次都未知或与整装冲突的对。局部距离绝对容差 0.0001 mm，体积绝对容差 0.000001 mm³ 或相对容差 0.000001。读取原始值后比较，显示小数位数不参与判定。查 `before`、`after` 的来源和具体原因，不能据此通过装配验收。
+- `asm capture-incremental` 对照原生清单中的相对路径和内容摘要。即使字节相同，只要路径拼写变了也会列成移除和新增。逐项核对，不合并看起来相近的文件名。
+- `asm invalidate BEFORE AFTER` 给出复用建议。局部测量只在单侧存在、引用不同、超差、未知或与整装冲突时，`invalidated` 会列出 `pairs`。整装只有一侧有报告或存在排除项时还会列出 `clashes`。这些提示不会启动实机重测，也不会单凭测量争议作废文档。所有对比页面使用同一份判断。
+- `--show excluded` 展开从整装差值里排除的路径组合，`before` 和 `after` 分别列检测任务号、疑点条数和原因。`cross` 是跨件，`within` 是同一安装位内部，`unassigned` 无法归为两件。`excluded_by_reason` 按路径组合去重，原因可重叠。`positive_mm3` 只保留单侧可核实的正值，未给出差值。即使没有排除行，仍要检查 `both_measured` 和 `comparable_all`。
+- `--show overlaps` 单独比较两次整装报告。缺少位姿或有疑点的配对排除。零代表这次未报告正交叠，微小正报告的新增或消失仍列出。两次均为正值时才用体积容差过滤。
+
+### 一次启动采集整装干涉、外形和配对
+
+对已重建、尚未登记整装干涉或外形的快照，可用一次 SolidWorks 会话顺序执行 `clash`、`shape` 和可选的 `pairs`。在同一个快照内查实例 ID。先看只读计划，再执行，并保留原命令供复核。
+
+```powershell
+.\swmodel.cmd asm collect JOB --pair ID OTHER --pair A B
+.\swmodel.cmd asm collect JOB --pair ID OTHER --pair A B --execute
+.\swmodel.cmd asm verify JOB
+.\swmodel.cmd asm pairs JOB ID OTHER
+```
+
+- 省略所有 `--pair` 可只采集前两项。最多指定 48 对已解析的叶子零件，每对最多 256 组实体组合。重复或反向重复会报错。
+- `plan` 表示等待执行，`existing` 表示已有原生任务待核验。用原命令加 `--execute` 校验并登记。首次登记返回 `linked`，重读返回 `registered`。同名失败任务和不同的已有记录都保留。需要单独补项可用 `asm scan`、`asm shapes` 或 `asm measure`，各自带上任务号及参数。
+- 读取时用 `asm verify JOB` 核对源文件、配置、位姿与记录。联合采集全部校验后在 `SWASM_HOME/collections/JOB.json` 写入一份登记。保留同一工位的原生任务和索引，勿单独移动登记文件。更换版本前先保留环境，以便复核历史任务。
+- 局部实测的 `overlap_mm3` 与整装 `whole_scan` 分开。出现 `positive_but_conflicting_volume` 时，两种检测均报交叠，体积尚有分歧。此时 `whole_scan.overlap_mm3` 为空。整装 `not_reported` 仅指没有该对的整装记录。局部 `unknown` 或整装 `review` 请检查原因。所有结果只对应当前静态姿态。
+
+同一快照内重复测量同一对组件时，按字段保留最小值和最大值的原始记录。即使相邻两次都在容差内，累积漂移超差也会给出 `conflicting_pair_reports`。`reports` 列出两次确有矛盾的测量，`additional_jobs` 保留发现冲突后载入的任务号。
+
+局部求交无法定性时，`failed_check` 列出失败的实体组合序号（从 0 开始）、布尔操作返回码和可读的原始体积。空值表示未取得实体体积。代码 547 指本次求交返回非流形错误，原始零件是否有缺陷仍需单独核对。用 `asm pairs JOB ID OTHER` 查看该项和整装记录。
+
 ## 逐项排查尺寸
 
 首页提及的两个真实案例均可通过随包数据离线复核。以齿轮油泵轴套为例，外径由 `Ø20` 增至 `Ø20.4 mm` 后，配合错误为 `0`，四处装配位置却均与齿轮支座产生新增干涉。

@@ -131,7 +131,7 @@ def run(tag, execute=False, read=False):
     return key, read_job(job, meta, trace, inputs)
 
 
-def validated_hits(report):
+def validated_hits(report, *, region_reasons=None):
     names = {r["name"] for r in report["components"]}
     ensure(
         len(names) == len(report["components"])
@@ -157,6 +157,8 @@ def validated_hits(report):
             reasons.append("missing_or_invalid_volume")
         elif not math.isclose(volume, stated * 1e9, rel_tol=1e-6, abs_tol=1e-6):
             reasons.append("volume_disagreement")
+        if region_reasons is not None:
+            region_reasons.append(reasons.copy())
         if reasons:
             problem = dict(row, reasons=reasons)
             for k in ("body_mm3", "reported"):

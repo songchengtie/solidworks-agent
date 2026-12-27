@@ -198,6 +198,7 @@ class Atlas:
         self.clashes = {}
         self.detected = {}
         self.uncertain = []
+        self.regions = []
         self.scan = None
         self._candidates = None
         self._tree(ctx["instances"])
