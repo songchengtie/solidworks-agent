@@ -2,11 +2,11 @@
 
 [项目首页](README.md) · [下载 v1.2.1](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.2.1) · [English](README.en.md) · [25 套国赛实测](docs/national-assembly-benchmark.zh-CN.md) · [报告问题](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md)
 
-> **先看版本**　下面的联合采集、配对差异和 STEP 复读使用 `main` 源码。v1.2.1 预编译包发布较早，使用新增命令时请先按[编译说明](CONTRIBUTING.md#从源码编译)准备同版内核。
-
 这里用一套叫 `Robot.SLDASM` 的总装演示。没开 SolidWorks 也可以先跑[首页的离线复核示例](README.md#快速开始)，只需要 Python 3.12。要操作自己的模型，按下面的步骤准备环境。
 
 ## 安装和检查
+
+联合采集、配对差异和 STEP 复读使用主分支源码，见[编译说明](CONTRIBUTING.md#从源码编译)。
 
 1. 在 Windows x64 上安装 SOLIDWORKS 2024 和 Python 3.12，保留 Python 的 `py` 启动器。
 2. 下载 Release 附件 `solidworks-agent-v1.2.1-win-x64.zip`，解压到例如 `C:\Tools\solidworks-agent`。预编译包里有 `app\bin\swjob.exe`，GitHub 自动生成的 Source code 压缩包需要[自己编译](CONTRIBUTING.md)。
@@ -241,7 +241,7 @@ $recipe = Read-Host "输入本机的 learn 编号"
 
 ## 接入 MCP
 
-`swmodel.cmd serve --assembly-only` 通过标准输入输出提供 **23 个只读工具**。主分支省略 `--assembly-only` 后提供 **44 个只读工具**，其中包含 `step_check`。先在命令行[采集一次总装](#查装配关系)，再让 AI 查询。使用同一个 Windows 账户，若设置过 `SWASM_HOME` 或 `SWJOB_HOME`，客户端也要使用相同的路径。
+`swmodel.cmd serve --assembly-only` 通过标准输入输出提供 **23 个只读工具**（主分支）。省略 `--assembly-only` 后提供 **44 个只读工具**，其中包含 `step_check`。先在命令行[采集一次总装](#查装配关系)，再让 AI 查询。使用同一个 Windows 账户，若设置过 `SWASM_HOME` 或 `SWJOB_HOME`，客户端也要使用相同的路径。
 
 对使用 `mcpServers` 的客户端，把这项配置并入已有设置。把路径换成你解压的位置。客户端会启动服务。
 
