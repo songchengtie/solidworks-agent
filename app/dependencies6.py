@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+import ntpath
 from pathlib import PurePosixPath
 
 from atlas import page
@@ -12,7 +13,9 @@ KINDS = ("missing", "missing_configuration", "ambiguous", "indirect", "duplicate
 
 
 def normalized(text):
-    return text.replace("\\", "/").casefold()
+    # Match Windows paths, not search tokens. Full text folding would merge
+    # separate dependencies (e.g. ß and ss) and even sibling root folders.
+    return ntpath.normcase(text).replace("\\", "/")
 
 
 def hints(rows, inputs):
@@ -98,6 +101,7 @@ def report(job, file="", kind="", offset=0, limit=8):
     data = snap.load(state, folder, "references-1.json")
     roots = [normalized(r["file"]) for r in data]
     ensure(roots == [normalized(f) for f in step["files"]], "预检根装配清单不一致")
+    ensure(len(set(roots)) == len(roots), "预检根装配路径重复，无法唯一识别")
     ensure(not file or normalized(file) in roots, "请指定预检中的完整装配相对路径")
     db.native_status(job, len(inputs))
     ensure(db.state(job)[2] == stamp, "核验期间预检任务已变更")

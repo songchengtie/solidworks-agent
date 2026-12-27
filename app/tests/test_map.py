@@ -516,6 +516,60 @@ class TestAssembly(unittest.TestCase):
             self.assertEqual(v.nearby("arm-1/wall-1")["unmeasured"], 1)
             self.assertEqual(candidates(v)["unknown_parts"], 1)
 
+    def test_local_coverage_keeps_scan_and_local_evidence_separate(self):
+        v = view(scene())
+        result = candidates(v, limit=1, coverage="unmeasured")
+        self.assertEqual(result["coverage_counts"]["unmeasured"], 3)
+        self.assertEqual(result["next_offset"], 1)
+        self.assertGreater(result["all_box_pairs"], result["total"])
+        self.assertFalse(result["whole_scan_measured"])
+        self.assertIsNone(result["scan_without_local"])
+        with self.assertRaisesRegex(ValueError, "没有整装扫描"):
+            candidates(v, scan_only=True)
+        keys = [(r["a"]["id"], r["b"]["id"]) for r in candidates(v)["rows"]]
+        v.scan = {"job": "scan"}
+        v.detected[keys[0]] = {"job": "scan", "overlap_mm3": 1}
+        v.pairs[keys[1]] = dict(status="unknown", reasons=["boolean_status"])
+        v.pairs[keys[2]] = dict(status="overlap", whole_scan={"status":"not_reported"})
+        one = candidates(v, coverage="unmeasured")
+        self.assertTrue(one["whole_scan_measured"])
+        self.assertEqual(one["coverage_counts"],
+                         dict(unmeasured=1, blocked=0, unknown=1, review=1, classified=0))
+        self.assertEqual(one["rows"][0]["scan_hit"]["overlap_mm3"], 1)
+        self.assertEqual(one["scan_without_local"], 1)
+        self.assertEqual(candidates(v, scan_only=True)["rows"], one["rows"])
+        self.assertEqual(candidates(v, scan_only=True, coverage="blocked")["total"], 0)
+        with self.assertRaises(ValueError):
+            candidates(v, scan_only=True, coverage="unknown")
+        self.assertIsNone(one["rows"][0]["local"])
+        self.assertEqual(candidates(v, coverage="review")["total"], 1)
+        self.assertEqual(candidates(v, coverage="unknown", offset=1)["rows"], [])
+        v.pairs[keys[2]]["whole_scan"] = {"status":"positive_but_conflicting_volume"}
+        self.assertEqual(candidates(v, coverage="review")["total"], 1)
+        v.pairs[keys[2]]["whole_scan"] = {"status":"overlap"}
+        self.assertEqual(candidates(v, coverage="classified")["total"], 1)
+        v.pairs[keys[2]] = dict(status="unknown", reasons=["local_only_positive"],
+                                local_evidence={"status":"overlap"})
+        self.assertEqual(candidates(v, coverage="review")["total"], 1)
+        self.assertEqual(candidates(v, coverage="unknown")["total"], 1)
+        with self.assertRaises(ValueError):
+            candidates(v, coverage="missing")
+
+    def test_coverage_filters_after_scope_and_before_page(self):
+        v = view(scene())
+        v.graph.clear()
+        self.assertEqual(sum(candidates(v, direct=True)["coverage_counts"].values()), 0)
+        v.get("arm-1/bolt-1").space["solids"] = 257
+        blocked = candidates(v, coverage="blocked")
+        self.assertEqual(blocked["total"], 1)
+        self.assertEqual(blocked["rows"][0]["blocked_reason"], "body_pair_limit")
+        self.assertEqual(candidates(v, scope="arm-2", coverage="unmeasured")["total"], 1)
+        self.assertEqual(candidates(v, scope="arm-1", other="case-1",
+                                    coverage="unmeasured")["total"], 1)
+        v.rebuilt = False
+        self.assertEqual(candidates(v, coverage="unmeasured")["total"], 0)
+        self.assertEqual(candidates(v, coverage="blocked")["total"], 3)
+
     def test_candidate_only(self):
         s = scene()
         obj = s["context"]["instances"][1]["space"]
@@ -525,6 +579,8 @@ class TestAssembly(unittest.TestCase):
         self.assertIsNone(n.box)
         self.assertTrue(n.screen_box)
         self.assertEqual(candidates(v)["candidate_only"], 1)
+        self.assertEqual(candidates(v, coverage="blocked")["rows"][0]["blocked_reason"],
+                         "unverified_geometry")
         self.assertEqual(v.root.measured, 4)
         query = v.nearby(n.id)
         self.assertTrue(query["query_candidate_only"])

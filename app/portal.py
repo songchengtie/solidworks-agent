@@ -21,7 +21,7 @@ HELPTEXT = """SwModel v1.0.0   统一脚手架（建模、装配、感知、增�
   swmodel.cmd asm nearby JOB ID [--within 5] [--parent ID]   按包围盒间隙下界筛候选
   swmodel.cmd asm nearby JOB --box X0 Y0 Z0 X1 Y1 Z1
   swmodel.cmd asm pairs JOB [ID [OTHER]]     只读已测实体对
-  swmodel.cmd asm candidates JOB [--scope ID] [--other ID] [--direct]    空间范围筛查
+  swmodel.cmd asm candidates JOB [--scope ID] [--other ID] [--direct] [--coverage all|unmeasured|blocked|unknown|review|classified] [--scan-only]    空间范围筛查
   swmodel.cmd asm clashes JOB [--instance ID] [--uncertain --scope cross|within|all]   整装干涉证据
   swmodel.cmd asm clashes JOB --regions [--instance ID --other ID] [--scope cross|within|all]   逐区形心与体积
   swmodel.cmd asm shapes JOB [--execute]     原生圆柱与显示网格
@@ -152,6 +152,8 @@ def main(argv):
         p.add_argument("--scope", default="root")
         p.add_argument("--other", default="")
         p.add_argument("--direct", action="store_true")
+        p.add_argument("--coverage", default="all", help="用 unmeasured 查可补测候选，blocked 查无法测量原因")
+        p.add_argument("--scan-only", action="store_true", help="只列整装已报告交叠且局部无记录的空间候选")
     elif cmd == "clashes":
         p.add_argument("--instance", default="root")
         p.add_argument("--regions", action="store_true")
