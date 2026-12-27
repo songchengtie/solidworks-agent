@@ -1,0 +1,2 @@
+# The bundled examples check the original bytes of these JSON reports.
+app/data/*.json text eol=lf
