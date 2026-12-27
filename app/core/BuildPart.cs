@@ -41,8 +41,11 @@ public sealed partial class Plan {
             Cad(file)&&!files.Contains(file),"output_conflict",file);
         s.S("config");s.S("database");s.S("material");s.S("origin");
         var expected=s.Obj("expect");
-        if(hasReference){Shape(expected);Changes(s.Items("trials"),true);
-            Check(s.Items("trials").Length>0&&new[]{"bodies","box","volume","sketches","dimensions","cylinders","kg"}.All(expected.ContainsKey),
+        Shape(expected);
+        var trials=s.Items("trials",true);
+        Changes(trials,true);
+        if(hasReference){
+            Check(trials.Length>0&&new[]{"bodies","box","volume","sketches","dimensions","cylinders","kg"}.All(expected.ContainsKey),
                 "need_reference_checks","请给出来源测量和改参对照");}
         var features=s.Items("features");
         if(s.B("copy")){Check(hasReference,"copy_requires_reference",file);Check(features.Length==0,"copy_must_match",file);}

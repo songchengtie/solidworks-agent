@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Win32;
 using static SwJob.Util;
@@ -18,6 +19,7 @@ internal sealed partial class Host {
                CI.Equals(FileHash(path),"c274bea87ad8ad3d9046b4f1f0675082e0993515614e8e022fd9ac25dac47505")?path:null;
     }
     public static int LeaseMain(){
+        if(Env("SWJOB_START_HOLD")=="finish")return FinishStartup();
         Check(Console.IsInputRedirected&&Console.IsOutputRedirected&&Env("SWJOB_START_HOLD")=="once"&&KnownIcan()!=null,
             "bad_lease","不支持独立运行启动保护进程");
         using(var key=Registry.CurrentUser.OpenSubKey(IcanStartup,true)){
@@ -33,6 +35,55 @@ internal sealed partial class Host {
                 Check(StartupValue()==1,"restore_failed","未恢复启动项");
             }
         }
+    }
+    // A retained instance may overwrite the startup bit during ExitApp, long
+    // after the caller has received needs_review. Only observe our exact PID.
+    void WatchDelayedExit(){
+        if(!owned||!disconnected||workaround.I("before")!=1||!workaround.B("pending_exit")||
+           Summary.B("exit_requested")||Values(Summary["existing"]).Length!=0||KnownIcan()==null)return;
+        var start=new ProcessStartInfo(System.Reflection.Assembly.GetEntryAssembly().Location,"--startup-lease"){
+            UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden
+        };
+        start.EnvironmentVariables["SWJOB_START_HOLD"]="finish";
+        start.EnvironmentVariables["SWJOB_EXIT_BIRTH"]=Summary.S("born_utc");
+        using(var child=StartWorkerProcess(start))workaround["exit_observer_pid"]=child.Id;
+    }
+    static int FinishStartup(){
+        var active=Read(ActiveRecord);
+        int pid=active.I("pid");string born=active.S("born"),folder=active.S("attempt");
+        Check(born==Env("SWJOB_EXIT_BIRTH")&&UnderDir(folder,Path.Combine(Home,"jobs"))&&KnownIcan()!=null,
+            "bad_lease","无匹配的保留实例");
+        var policy=Read(Path.Combine(folder,"exit-policy.json"));
+        Check(policy.B("pending_exit")&&policy.I("before")==1&&policy.S("guid")==IcanGuid&&
+            policy.S("sha256")==FileHash(KnownIcan()),"bad_lease","保留实例启动设置不匹配");
+        int Finish(string outcome){
+            Write(Path.Combine(folder,"exit-readback.json"),new{pid,born,outcome,at=Now(),value=StartupValue()});
+            return outcome=="restored"||outcome=="unchanged"?0:3;
+        }
+        using(var worker=Process.GetProcessById(pid)){
+            Check(CI.Equals(worker.ProcessName,"SLDWORKS")&&worker.StartTime.ToUniversalTime().ToString("o")==born&&
+                CI.Equals(worker.MainModule.FileName,SwExe()),"bad_lease","保留实例身份已变化");
+            return Finish(ReadBackAfterExit(worker.WaitForExit,
+                ()=>Pids().Any(p=>p!=pid)||Read(ActiveRecord).S("born")!=born,StartupValue,RestoreIcanBit));
+        }
+    }
+    static string ReadBackAfterExit(Func<int,bool> wait,Func<bool> changedOwner,Func<int> read,Action restore){
+        // Stop on another SW, an earlier manual change, or ten minutes
+        // without a shutdown. Only the short shutdown window can restore.
+        for(int seconds=0;!wait(1000);seconds++){
+            if(seconds>=599)return "pending";
+            if(changedOwner())return "another_instance";
+            if(read()!=1){
+                if(!wait(3000))return "changed_while_active";
+                break;
+            }
+        }
+        if(changedOwner())return "another_instance";
+        int current=read();
+        if(current==1)return "unchanged";
+        if(current!=0)return "manual_review";
+        restore();
+        return read()==1?"restored":"manual_review";
     }
     Process lease;
     Stopwatch held;

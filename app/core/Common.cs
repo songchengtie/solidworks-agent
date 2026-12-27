@@ -34,7 +34,8 @@ public static class Util {
         "bad_fit","bad_turn","turn_method","pattern_source","pattern_carrier","pattern_shaft",
         "pattern_recipe","stock_hash","stock_grip","stock_head","stock_identity","replace_removed",
         "state_conflict","no_step","unknown_topic","not_installed","overlapping_circles","link",
-        "attempt_exists","invalid_attempt"
+        "attempt_exists","invalid_attempt","missing_dependency","ambiguous_dependency","bad_base_trace",
+        "bad_unit","bad_count","invalid_cylinders","bad_expect","toolbox_configuration","missing_reference_config"
     }, CI);
     public static bool ShouldSuggestFeedback(string state, D err){
         if(Env("SWJOB_NO_FEEDBACK_HINT")=="1")return false;
@@ -58,7 +59,8 @@ public static class Util {
     }
     public static readonly UTF8Encoding Utf = new UTF8Encoding(false,true);
     public static readonly StringComparer CI=StringComparer.OrdinalIgnoreCase;
-    public static readonly int[] Options={10,119,372};
+    public const int ToolboxDefaultSearch=(int)SolidWorks.Interop.swconst.swUserPreferenceToggle_e.swUseFolderAsDefaultSearchLocation;
+    public static readonly int[] Options={10,119,372,ToolboxDefaultSearch};
     public static string Env(string name) => Environment.GetEnvironmentVariable(name);
     // Development can opt into a short feedback loop without changing the
     // production default. The profile only removes queue waiting and the

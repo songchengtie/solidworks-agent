@@ -120,7 +120,9 @@ def lines(opt):
             yield label + f" [{d['config']}]　" + ('重建成功' if d['rebuilt'] else '重建失败')
             yield (f"  本次选取 {t['selected']} 个文件与配置组合，{t['features']} 个特征，{t['dimensions']} 个尺寸，"
                    f"{t['sketches']} 张草图。{t['undefined']} 张未通过完全定义检查，{t['fixed_relations']} 条固定关系。")
-            yield (f"  记录 {t['instances']} 个实例，扫描 {t['scanned_mates']} 条配合，保留 {t['mates']} 条。"
+            yield (f"  记录 {t['instances']} 个实例，扫描 {t['scanned_mates']} 条配合，"
+                   f"实测 {t['measured_mates']} 条，逐条复用 {t.get('partial_reused_mates', 0)} 条，"
+                   f"整组复用 {t.get('group_reused_mates', 0)} 条，保留 {t['mates']} 条。"
                    f"范围内有 {t['mate_errors']} 个配合错误，{t['feature_errors']} 个特征错误，{t.get('axial_gaps', 0)} 处轴向够不到所选孔，{t['issues']} 项读取异常。")
             if t['undefined'] or t['mate_errors'] or t['feature_errors'] or not d['rebuilt']:
                 yield '  存在未通过的项目，不能据此作为建模范本。'

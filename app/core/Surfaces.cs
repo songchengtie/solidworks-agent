@@ -97,8 +97,15 @@ public sealed partial class Batch {
         }
         if(good.Count!=1){
             var potentials=candidates.Where(k=>k.Cylinder==cyl).Select(k=>new{k.Point,k.Axis,k.Inner,k.Radius}).ToArray();
-            C.Save("candidates-"+(C.Index+1),new{name,spec,pose,good=good.Select(g=>g.Info()),witness_errors=rejected,local_surfaces=potentials});
-            throw new JobError(good.Count==0?"face_not_found":"ambiguous_face",name+" 命中 "+good.Count+" 个面 "+Json(spec));
+            string label="candidates-"+(C.Index+1);
+            double? nearest=rejected.Count>0?(double?)rejected.Min():null;
+            C.Save(label,new{name,spec,pose,good=good.Select(g=>g.Info()),witness_errors=rejected,
+                nearest_rejected_mm=nearest,local_surfaces=potentials});
+            string hint=good.Count>0?"多个匹配面，请改选面内点":
+                nearest.HasValue?"校验点距最近匹配修剪面 "+nearest.Value.ToString("G6",CultureInfo.InvariantCulture)+
+                " mm（容差 0.002 mm），请检查槽口、切除和轴向范围":"没有匹配的基准面，请核对装配坐标、方向和孔轴内外侧";
+            throw new JobError(good.Count==0?"face_not_found":"ambiguous_face",name+" 命中 "+good.Count+" 个面 "+
+                Json(spec)+"，"+hint+"，见 "+label+".json");
         }
         return good[0];
     }
@@ -236,6 +243,28 @@ public sealed partial class Batch {
             default:throw new JobError("unsupported_mate",kind);
         }
     }
+    void CheckWidthFaces(IModelDoc2 doc,IMate2 mate,Link link){
+        // Keep the two groups distinct. The solver may reorder faces inside a group.
+        var owners=new[]{link.Left,link.ExtraComponents[0],link.Right,link.ExtraComponents[1]};
+        var tokens=new[]{link.LeftId,link.ExtraIds[0],link.RightId,link.ExtraIds[1]};
+        var fields=new[]{"width_a","width_b","tab_a","tab_b"};
+        var used=new HashSet<int>();
+        for(int i=0;i<4;i++){
+            var end=mate.MateEntity(i) as IMateEntity2;
+            var face=end?.Reference as IFace2;
+            Check(face!=null&&end.ReferenceComponent!=null,"wrong_mate_pair",link.Name+" 宽度配合面缺失");
+            string owner=end.ReferenceComponent.Name2;
+            var surface=Surface.Read(face);
+            bool matched=false;
+            for(int j=i/2*2;j<i/2*2+2;j++){
+                if(used.Contains(j)||!CI.Equals(owners[j],owner)||surface==null||
+                   !surface.Fits(link.Spec.Obj(fields[j]),Pose(end.ReferenceComponent),false,out _))continue;
+                SameFace(doc,face,owner,tokens[j]);
+                used.Add(j);matched=true;break;
+            }
+            Check(matched,"geometry_changed",link.Name+" 宽度配合引用面 "+(i+1)+" 与指定面不符");
+        }
+    }
     void ValidateMate(IModelDoc2 doc,IFeature f,Link link,bool created){
         string name=link.Name,kind=link.Spec.S("kind");
         bool cyl=kind=="concentric",dist=kind=="distance",ang=kind=="angle",tan=kind=="tangent",
@@ -256,7 +285,10 @@ public sealed partial class Batch {
             if(wantCt==2)Near(def.DistanceFromEnd,link.Spec.N("distance")/1000.0,1e-5,name+" 宽度距离");
             if(wantCt==3)Near(def.PercentDistanceFromEnd,link.Spec.N("percent"),1e-4,name+" 宽度百分比");
             if(created){link.Alignment=mate.Alignment;link.FeatureId=f.GetID();}
-            else Check(f.GetID()==link.FeatureId,"mate_changed",name);
+            else{
+                Check(f.GetID()==link.FeatureId,"mate_changed",name);
+                CheckWidthFaces(doc,mate,link);
+            }
             return;
         }
         if(sym){
@@ -346,7 +378,16 @@ public sealed partial class Batch {
             if(ctCode==3)data.PercentDistanceFromEnd=spec.N("percent");
             data.FlipDimension=spec.B("flip",false);
             data.WidthSelection=new[]{new DispatchWrapper(wa.Face),new DispatchWrapper(wb.Face)};
-            data.TabSelection=new[]{new DispatchWrapper(ta.Face),new DispatchWrapper(tb.Face)};
+            // In a centered width mate the two tab faces are interchangeable.
+            // SW 2024 can rotate the tab 180 degrees if the first normals oppose.
+            // Never exchange the reference end of a dimensioned/percent mate.
+            bool swap=ctCode==0&&
+                Dot(spec.Obj("width_a").Vec("normal"),spec.Obj("tab_a").Vec("normal"))<-.999999&&
+                Dot(spec.Obj("width_b").Vec("normal"),spec.Obj("tab_b").Vec("normal"))<-.999999&&
+                Dot(spec.Obj("width_a").Vec("normal"),spec.Obj("tab_b").Vec("normal"))>.999999;
+            data.TabSelection=swap?new[]{new DispatchWrapper(tb.Face),new DispatchWrapper(ta.Face)}
+                                  :new[]{new DispatchWrapper(ta.Face),new DispatchWrapper(tb.Face)};
+            C.Report("width.selection",new{name,tab_order_reversed=swap});
             doc.ClearSelection2(true);
             var ft=asm.CreateMate(data) as IFeature;
             Check(ft!=null,"mate_failed",name+" width CreateMate 返回 null");

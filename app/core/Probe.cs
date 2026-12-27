@@ -154,7 +154,7 @@ public sealed partial class Batch {
             if(!changed.rebuilt||changed.errors.Length!=0)failed++;
         }
         string tag="probe-"+(C.Index+1);
-        C.Save(tag,new{file,config=Active(root),subject,pattern,baseline,pairs,cases});
+        C.SaveArtifact(tag,new{file,config=Active(root),subject,pattern,baseline,pairs,cases});
         return new{file,config=Active(root),subject,pattern,report=tag+".json",components=baseline.components.Count,
             mates=baseline.mate_names.Length,cases=cases.Count,fits=pairs.Count,restored=true,saved=false,
             cases_with_errors_or_warnings=failed,offset_observations=notAligned,radial_overlaps=overlaps,

@@ -442,6 +442,45 @@ def main() -> None:
             views=[dict(name="主视", kind="model", view="front", x_mm=200, y_mm=200, display_mode="invalid_mode")])]),
             "bad_display_mode")
 
+        plain = dict(op="build_part", file="Test.SLDPRT", config="Default", origin="offline",
+                     template=str(tpl), template_sha256=tpl_sha, material="Steel", database="db",
+                     expect=dict(sketches=1), features=[
+                         dict(kind="boss", title="disc", axis="z", lo=0, hi=3, circles=[[0, 0, 20]])])
+        trial = {"name": "D1@Sketch1", "from": 20, "to": 21, "unit": "mm"}
+        run("new_part_trial", dict(base, steps=[dict(plain, trials=[trial])]))
+        for label, bad, code in (
+            ("bad_unit", dict(trial, unit="bananas"), "bad_unit"),
+            ("unchanged", dict(trial, to=20), "no_change"),
+            ("bad_delta", dict(trial, expect=dict(volume=3)), "unknown_field"),
+        ):
+            reject("new_part_" + label, dict(base, steps=[dict(plain, trials=[bad])]), code)
+        reject("new_part_bad_expect", dict(base, steps=[
+            dict(plain, expect=dict(sketches=1, bodies=-1))]), "bad_count")
+
+        trace = dict(op="trace", file="A.SLDASM", config="Default", all_loaded=True, mates=True)
+        digest = __import__("hashlib").sha256(base_trace_file.read_bytes()).hexdigest()
+        pinned = dict(trace, base_trace=str(base_trace_file), base_trace_sha256=digest)
+        run("pinned_trace", dict(base, steps=[pinned]))
+        reject("digest_without_trace", dict(base, steps=[dict(trace, base_trace_sha256=digest)]), "bad_base_trace")
+        base_trace_file.write_text("changed", encoding="utf-8")
+        reject("trace_changed", dict(base, steps=[pinned]), "bad_base_trace")
+
+        for label in ("one", "two"):
+            (source / label).mkdir()
+            (source / label / "asm.SLDASM").write_bytes(b"offline")
+        batch = dict(op="dependencies", files=["one/asm.SLDASM", r"two\asm.SLDASM"], preflight=True)
+        plan = run("preflight_nested", dict(base, steps=[batch]))
+        assert plan["planned_writes"] == [] and not plan["cold_reopen"]
+        view = run("preflight_stored_configs", dict(base, steps=[dict(batch, stored_configs=True)]))
+        assert view["planned_writes"] == [] and not view["cold_reopen"]
+        reject("preflight_view_only", dict(base, steps=[dict(batch, preflight=False, stored_configs=True)]), "bad_scope")
+        reject("preflight_view_bool", dict(base, steps=[dict(batch, stored_configs=1)]), "invalid_field")
+        reject("preflight_repeat", dict(base, steps=[dict(batch, repeat=2)]), "bad_scope")
+        reject("preflight_duplicate", dict(base, steps=[
+            dict(batch, files=["one/asm.SLDASM", r"ONE\asm.sldasm"])]), "duplicate_target")
+        reject("preflight_escape", dict(base, steps=[dict(batch, files=["../asm.SLDASM"])]), "unsafe_name")
+        reject("preflight_part", dict(base, steps=[dict(batch, files=["A.SLDPRT"])]), "missing_file")
+
     print(json.dumps({"passed": len(checks), "checks": checks}, ensure_ascii=False))
 
 

@@ -207,6 +207,7 @@ def review(v, instance=ROOT, scope="file", offset=0, limit=6):
         measured_box_mm=geo.merge(measured),
         scan_measured=v.scan is not None,
         inactive_or_unresolved_mates=excluded,
+        mate_coverage=v.mate_coverage,
         boundary=cross,
         internal_pairs=dict(internal),
         **display,

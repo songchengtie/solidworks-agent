@@ -19,26 +19,44 @@ CORE = HERE / "bin" / "SwJob.Core.dll"
 CATALOG = HOME / "maps"
 
 
-def sealed(st, exe=EXE):
-    session = st["session"]
-    addin = session["addin"]
+def _session_ready(st):
+    session = st.get("session") or {}
+    return (
+        st.get("engine") == "inproc"
+        and isinstance(session, dict)
+        and session.get("exit") == "clean"
+        and session.get("doc_count") == 0
+        and session.get("frame_restored") is True
+        and session.get("cwd_restored") is True
+        and snap.settings_restored(session)
+    )
+
+
+def _collector_files(exe):
+    return {
+        "core": exe.with_name("SwJob.Core.dll"),
+        "cli": exe,
+        "SwJob.Adapter.dll": exe.with_name("SwJob.Adapter.dll"),
+        "SwJob.swb": exe.with_name("SwJob.swb"),
+    }
+
+
+def _collector(exe):
+    return {name: sha(path.read_bytes()) for name, path in _collector_files(exe).items()}
+
+
+def _matches(st, current):
+    runtime = st.get("runtime")
+    return isinstance(runtime, dict) and all(runtime.get(k) == v for k, v in current.items())
+
+
+def sealed(st, exe=None):
     ensure(
-        st["engine"] == "inproc"
-        and session["exit"] == "clean"
-        and session["doc_count"] == 0
-        and session["frame_restored"]
-        and session["cwd_restored"]
-        and session["options_before"] == session["options_after"]
-        and addin["before"] == addin["restored"] == addin["after_exit"],
-        "需要正常退出、零残留文档且恢复设置",
+        _session_ready(st),
+        "需要正常退出、零残留文档及完整的选项和加载项恢复记录，旧记录缺项请用新任务号重新采集",
     )
     ensure(
-        st["runtime"]["core"] == sha(exe.with_name("SwJob.Core.dll").read_bytes())
-        and st["runtime"]["cli"] == sha(exe.read_bytes())
-        and all(
-            st["runtime"][name] == sha(exe.with_name(name).read_bytes())
-            for name in ("SwJob.Adapter.dll", "SwJob.swb")
-        ),
+        _matches(st, _collector(exe or EXE)),
         "采集器版本不符，请用本版重新采集，旧记录留在原工位",
     )
 
@@ -47,7 +65,9 @@ def state(job):
     return snap.state(check_id(job))
 
 
-@lru_cache(maxsize=64)
+# Repeated listing passes over multiple batches otherwise evict every
+# previous entry. The state file is still read and hashed on every lookup.
+@lru_cache(maxsize=256)
 def validated_state(job, base, digest):
     st, d, h = state(job)
     ensure(h == digest and base == snap.HOME, "读取期间工位已变化")
@@ -67,6 +87,34 @@ def freeze(path, data):
         return
     with path.open("xb") as f:
         f.write(raw)
+
+
+def preflight(job, source, files, execute=False, stored_configs=False):
+    """Read stored links. Optionally open each root in Large Design Review."""
+    path = HOME / "plans" / (check_id(job) + ".json")
+    flags = {"stored_configs": True} if stored_configs else {}
+    step = Job(job, source).step("dependencies", files=files, preflight=True, **flags)
+    result = submit(step, path, execute)
+    if not execute:
+        return result
+    st, folder, _ = state(job)
+    sealed(st)
+    rows = snap.load(st, folder, "references-1.json")
+    from dependencies6 import hints, counts
+
+    candidates = counts(hints(rows, snap.load(st, folder, "input.json")), stored_configs)
+    blocked = sum(bool(row["issues"]) for row in rows)
+    review = sum(bool(row["path_review"]) for row in rows)
+    if stored_configs:
+        views = [row["configuration_view"] for row in rows]
+        return dict(job=job, mode="preflight", assemblies=len(rows), blocked=blocked, path_review=review,
+                    opened=any(v["opened"] for v in views), stored_configs=True, candidate_counts=candidates,
+                    config_review=sum(bool(v["review"]) for v in views), rows=rows, cad_release="not_assessed",
+                    meaning="按各总装所在目录查缺件，并用大型设计审阅核对保存的活动配置与副本配置名。"
+                            "缺失、改名和未能读取的项目需复核。未解析实体，未验证配合或几何。")
+    return dict(job=job, mode="preflight", assemblies=len(rows), blocked=blocked, path_review=review,
+                opened=False, rows=rows, cad_release="not_assessed", candidate_counts=candidates,
+                meaning="每个总装只查所在目录及子目录。跨目录或同名候选单列，未打开模型，未证实实际路径、配置或虚拟件可用。")
 
 
 def capture(job, source, file, config, execute=False):
@@ -91,9 +139,15 @@ def capture_incremental(job, base_job, source, execute=False, rebuild="auto"):
     file = step0["file"]
     config = step0["config"]
     base_trace = (folder_base / "trace-1.json").resolve(strict=True)
+    digest = st_base["record_hashes"]["trace-1.json"]
+    ensure(sha(base_trace.read_bytes()) == digest, "基线 trace-1.json 摘要变化，禁止复用")
+    ensure(rebuild in ("auto", "full", "none"), "重建模式须为 auto、full 或 none")
+    # Use the sealed step result so the unchanged path need not parse a large trace.
+    rebuilt = snap.load(st_base, folder_base, "steps.json")[0]["result"]["rebuilt"] is True
     delta = source_delta(inputs_base, source)
-    if delta["mode"] == "reuse_unchanged":
-        return dict(mode="reuse_unchanged", base_job=base_job, file=file, config=config, delta=delta)
+    if delta["mode"] == "reuse_unchanged" and (rebuild == "none" or (rebuild == "auto" and rebuilt)):
+        return dict(mode="reuse_unchanged", base_job=base_job, file=file, config=config,
+                    rebuilt=rebuilt, delta=delta)
     path = HOME / "plans" / (check_id(job) + ".json")
     step = Job(job, source).trace(
         file,
@@ -102,7 +156,8 @@ def capture_incremental(job, base_job, source, execute=False, rebuild="auto"):
         mates=True,
         diagnostic=True,
         rebuild=rebuild,
-        base_trace=base_trace,
+        base_trace=base_trace if rebuilt else "",
+        base_trace_sha256=digest if rebuilt else "",
     )
     result = submit(step, path, execute)
     if execute:
@@ -214,8 +269,12 @@ def pair_files(job):
     return tuple(rows)
 
 
+def _collector_revision():
+    return tuple(signature(path) for path in _collector_files(EXE).values())
+
+
 @lru_cache(maxsize=5)
-def _load(job, h, revision, paired, scan):
+def _load(job, h, revision, paired, scan, collector):
     st, d, h2 = pointer(job)
     ensure(h2 == h, "登记记录已经变化")
     sealed(st)
@@ -234,6 +293,7 @@ def _load(job, h, revision, paired, scan):
         clash6.attach(view, scan)
     ensure(
         signature(d / "trace-1.json") == revision
+        and _collector_revision() == collector
         and state(job)[2] == h
         and pair_files(job) == paired
         and clash6.pointer(job) == scan,
@@ -246,7 +306,8 @@ def opened(job):
     import clash6
 
     _, d, h = pointer(job)
-    return _load(job, h, signature(d / "trace-1.json"), pair_files(job), clash6.pointer(job))
+    return _load(job, h, signature(d / "trace-1.json"), pair_files(job), clash6.pointer(job),
+                 _collector_revision())
 
 
 def current(job):
@@ -308,19 +369,32 @@ def native_status(key, expected, exe=EXE):
     )
 
 
-def listing(offset=0, limit=8, text=""):
+def listing(offset=0, limit=8, text="", compatible_only=False):
+    try:
+        current = _collector(EXE)
+    except OSError:
+        current = None
+    tokens = text.casefold().split()
     rows = []
     for p in sorted(CATALOG.glob("*.json")):
         try:
             st, d, _ = pointer(p.stem)
+            if compatible_only and (current is None or not _matches(st, current) or not _session_ready(st)):
+                continue
             req = snap.load(st, d, "request.json")
             r = req["steps"][0]
             folder = Path(req["source"]).name
-            if not all(
-                k.casefold() in " ".join((p.stem, folder, r["file"], r["config"])).casefold()
-                for k in text.split()
-            ):
+            haystack = " ".join((p.stem, folder, r["file"], r["config"])).casefold()
+            if not all(k in haystack for k in tokens):
                 continue
+            reason = None
+            if current is None:
+                reason = "collector_unavailable"
+            elif not _matches(st, current):
+                reason = "collector_mismatch"
+            elif not _session_ready(st):
+                reason = "incomplete_session"
+            runtime = st.get("runtime") or {}
             rows.append(
                 dict(
                     job=p.stem,
@@ -329,8 +403,12 @@ def listing(offset=0, limit=8, text=""):
                     config=r["config"],
                     at=st["at"],
                     snapshot=st["record_hashes"]["trace-1.json"][:16],
+                    collector_core=str(runtime.get("core") or "")[:12] if isinstance(runtime, dict) else "",
+                    **({"unavailable": True, "reason": reason} if reason else {}),
                 )
             )
         except (ValueError, OSError, KeyError, TypeError, IndexError):
-            rows.append(dict(job=p.stem, unavailable=True))
-    return dict(source_checked_now=False, **page(rows, offset, limit))
+            if not compatible_only and all(k in p.stem.casefold() for k in tokens):
+                rows.append(dict(job=p.stem, unavailable=True, reason="invalid_record"))
+    return dict(source_checked_now=False, collector_core=current["core"][:12] if current else None,
+                compatible_only=compatible_only, **page(rows, offset, limit))

@@ -42,6 +42,20 @@ REVERSE = """SELECT i.body FROM uses AS u JOIN items AS i ON
     WHERE u.job=? AND u.assembly=? AND u.cfg=? AND u.component=? ORDER BY u.mate,u.ord"""
 
 
+def settings_restored(session):
+    """Require positive exit evidence even if the add-in started disabled."""
+    addin = session.get("addin")
+    if not isinstance(addin, dict) or addin.get("pending_exit"):
+        return False
+    before, after = session.get("options_before"), session.get("options_after")
+    ids = session.get("option_ids", [10, 119, 372])
+    return (isinstance(before, list) and ids in ([10, 119, 372], [10, 119, 372, 446])
+            and len(before) == len(ids) and before == after
+            and all(type(v) is bool for v in before + after)
+            and all(type(addin.get(k)) is int for k in ("before", "restored", "after_exit"))
+            and addin["before"] == addin["restored"] == addin["after_exit"])
+
+
 def ensure(ok, msg):
     if not ok:
         raise ValueError(str(msg))
@@ -74,7 +88,9 @@ def state(job):
         job + " 非成功只读任务",
     )
     folder = path / f"attempt-{s['number']:03d}"
-    ensure(folder.resolve() == Path(s["attempt"]).resolve(), job + " 工位不一致")
+    # The normal record contains the exact path we just constructed. Only
+    # aliases require two filesystem resolutions to establish equality.
+    ensure(s["attempt"] == str(folder) or folder.resolve() == Path(s["attempt"]).resolve(), job + " 工位不一致")
     return s, folder, sha(raw)
 
 

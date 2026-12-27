@@ -264,7 +264,7 @@ public sealed partial class Batch {
             SaveModel(doc,s);commit=true;
         }
         string path=s.S("op")+"-"+(C.Index+1);
-        C.Save(path,new{file,source_sha256,initial,runs,edits,final,commit,reference=s.V("reference"),reference_sha256=s.V("reference_sha256")});
+        C.SaveArtifact(path,new{file,source_sha256,initial,runs,edits,final,commit,reference=s.V("reference"),reference_sha256=s.V("reference_sha256")});
         return new{file,final.sketches,final.bodies,final.volume,final.dimensions,trials=runs.Count,saved=commit,reopen=commit?"independent_session":"not_requested",report=path+".json"};
     }
 }

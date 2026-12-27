@@ -115,7 +115,7 @@ public sealed partial class Batch {
         C.Report("pairs.verify",rows.Count);
         Check(Json(before)==Json(ReadPositions(assy)),"pose_changed","Components changed");
         string tag="pairs-"+(C.Index+1);
-        C.Save(tag,new{file,config=Active(doc),rebuilt,components=before,rows,coincidence=false,saved=false});
+        C.SaveArtifact(tag,new{file,config=Active(doc),rebuilt,components=before,rows,coincidence=false,saved=false});
         return new{file,config=Active(doc),rebuilt,pairs=rows.Count,saved=false,report=tag+".json",cad_release="not_assessed"};
     }
 }

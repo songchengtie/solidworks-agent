@@ -75,7 +75,7 @@ public sealed partial class Batch {
             return new{file,config=Active(doc),prop_config=propCfg,count=after.Count,set=sets.Length,deleted=deletes.Length,saved=true,report=tag+".json"};
         }
         string rtag="props-"+(C.Index+1);
-        C.Save(rtag,new{file,config=Active(doc),prop_config=propCfg,props=before,saved=false});
+        C.SaveArtifact(rtag,new{file,config=Active(doc),prop_config=propCfg,props=before,saved=false});
         return new{file,config=Active(doc),prop_config=propCfg,count=before.Count,saved=false,report=rtag+".json"};
     }
     object ColdProps(IModelDoc2 doc,D s,D saved,string hash){
