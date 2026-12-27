@@ -1,6 +1,8 @@
 # SolidWorks Agent 中文使用指南
 
-[项目首页](README.md) · [下载 v1.2.1](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.2.1) · [English](README.en.md) · [报告问题](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md)
+[项目首页](README.md) · [下载 v1.2.1](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.2.1) · [English](README.en.md) · [25 套国赛实测](docs/national-assembly-benchmark.zh-CN.md) · [报告问题](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md)
+
+> **先看版本**　下面的联合采集、配对差异和 STEP 复读使用 `main` 源码。v1.2.1 预编译包发布较早，使用新增命令时请先按[编译说明](CONTRIBUTING.md#从源码编译)准备同版内核。
 
 这里用一套叫 `Robot.SLDASM` 的总装演示。没开 SolidWorks 也可以先跑[首页的离线复核示例](README.md#快速开始)，只需要 Python 3.12。要操作自己的模型，按下面的步骤准备环境。
 
@@ -211,7 +213,9 @@ $partId = Read-Host "输入上表中的实例 id"
 
 ## 逐项排查尺寸
 
-首页提及的两个真实案例均可通过随包数据离线复核。以齿轮油泵轴套为例，外径由 `Ø20` 增至 `Ø20.4 mm` 后，配合错误为 `0`，四处装配位置却均与齿轮支座产生新增干涉。
+首页提及的两个真实案例均可通过随包数据离线复核。如果旧的 Windows 检出报“基线报告摘要不匹配”，用 `git ls-files --eol -- "app/data/*.json"` 检查三份报告。主分支期望 `i/lf` 与 `w/lf`。若已有副本显示 `w/crlf`，保留原目录，在新目录检出更新后的主分支复查。不要改写摘要或关闭验证。
+
+以齿轮油泵轴套为例，外径由 `Ø20` 增至 `Ø20.4 mm` 后，配合错误为 `0`，四处装配位置却均与齿轮支座产生新增干涉。
 
 ![轴套 1、2 和支座 1 干涉，轴套 3、4 和支座 2 干涉。配合错误为 0，新增干涉 4 对。](docs/bushing.svg)
 
@@ -237,7 +241,7 @@ $recipe = Read-Host "输入本机的 learn 编号"
 
 ## 接入 MCP
 
-`swmodel.cmd serve --assembly-only` 通过标准输入输出提供 **21 个只读工具**。先在命令行[采集一次总装](#查装配关系)，再让 AI 查询。使用同一个 Windows 账户，若设置过 `SWASM_HOME` 或 `SWJOB_HOME`，客户端也要使用相同的路径。
+`swmodel.cmd serve --assembly-only` 通过标准输入输出提供 **23 个只读工具**。主分支省略 `--assembly-only` 后提供 **44 个只读工具**，其中包含 `step_check`。先在命令行[采集一次总装](#查装配关系)，再让 AI 查询。使用同一个 Windows 账户，若设置过 `SWASM_HOME` 或 `SWJOB_HOME`，客户端也要使用相同的路径。
 
 对使用 `mcpServers` 的客户端，把这项配置并入已有设置。把路径换成你解压的位置。客户端会启动服务。
 
