@@ -281,6 +281,32 @@ $model = 'C:\CAD\Robot\Robot.SLDASM'
 
 导出 STEP 或原生工程图要把 out_dir 放在输入目录树之外。输出文件名冲突会在计划阶段报错，避免在同一份导出证据中覆盖旧文件。同名零件或同件的多个配置使用稳定的 __part01 等后缀，具体映射见报告的 output_stem。加工包 complete 仅说明选择范围内的导出是否完成，skipped_limit 表示达到 max_parts 后跳过的数量。零件类型、图纸和加工要求仍需核实。
 
+### STEP 复读
+
+```powershell
+.\swmodel.cmd step-check EXPORT_JOB --step 1
+.\swmodel.cmd step-check EXPORT_JOB --step 1 --file Part__part01.STEP --limit 8
+```
+
+使用支持 XCAF 和 ReadStream 的可选 OCP，读取同一内核已封存的只读 export 任务。默认选顶层 STEP，也可传导出目录内的单一文件名。单文件上限 256 MiB。完整 MCP 中可调用 `step_check`。每次核对原导出报告和文件摘要，不打开 CAD。分页可复用同一进程内最近四份有大小上限的计量结果。
+
+- `review` 可能包含游离面、开壳、未能计量的安装位和原生装配可见性记录。缺失体积保留为空。检查 `measured_occurrences` 和 `occurrences`，并用 `next_offset` 翻页。
+- `native_input` 比较写出前的未压缩零件及实体数，差值为 STEP 减原生。计数包含隐藏零件。曲面和可见性差异需结合预期导出范围判断。早期任务无这份记录时返回空值。
+- 同一步导出 mass 时比对总体积。若带 BOM，按 STEP 定义名精确匹配零件文件主名或主名加下划线和完整配置名，忽略大小写。遇到重名不猜配置。数量差异按组报告，体积允许相对误差 0.0001 或绝对误差 0.001 mm³。装配切除可能造成单件差异。
+- 选择 STEP 和 BOM 时还记录装配内的实体体积。复读结果的 `installed` 按文件和配置分组，组内排序比较，避免把安装状态等同于单独打开的零件。不按体积猜测实例位置。装配状态和独立零件不同的组会标识为 `assembly_differs_from_part`。
+- 整体和单件均保留两档自适应积分结果（目标相对误差 1e-8、1e-12），两者互相超差或相对同一参考值的判定不同会标记 `integration_sensitive` 或 `bom_integration_sensitive`。此时相关体积判定为空或装配内对照组计入未知。请对照 `measured_solid_mm3`、`refined_solid_mm3`，在明细中查看 `measured_mm3`、`refined_mm3`。两次读数一致也无法证明真实体积。
+- `review_count` 是各页合计的明细行数。`review_by_kind` 分开统计原生输入提示（`native_input`）、装配内对照组（`installed_group`）、STEP 安装位（`step_occurrence`）、仅数量不符的 BOM 组（`bom_group`）和仅见于 BOM 的组（`bom_only`）。同一件可能同时出现在组和实例明细中。装配内对照组的 `max_abs_step_vs_installed_mm3`（兼容旧字段 `max_abs_delta_mm3`）是 STEP 与装配内实体体积各自排序后逐项绝对差的最大值，`max_abs_installed_vs_part_mm3` 则比较装配内实体与独立零件。空值表示这组差值无法核实。
+
+可选的安装位对照使用 `swmodel.cmd step-check EXPORT_JOB --snapshot ASM_JOB` 或 MCP `step_check(job=EXPORT_JOB, snapshot=ASM_JOB)`。需要带 BOM 和装配内记录的顶层 STEP，以及同一批输入文件、总装、配置和采集器的已登记装配快照。复核两份封存记录和输入摘要，不启动 SolidWorks。当前源文件是否变化请另用 `asm verify ASM_JOB` 核对。
+
+- 看 `placement` 的 `native_instances`、`step_occurrences`、`matched_occurrences`。按文件和配置分组，逐层累乘 STEP 引用变换。原点距离不超过 0.0001 mm，方向矩阵九项差值的欧氏范数不超过 0.000001，两边都只有一个候选时，才核对该安装位的装配内体积。体积不参与配对。位姿缺失、引用歧义和重合安装位保留待核。
+- 对有曲面的输出，`free_faces` 会把实体外开壳和闭壳上的面也计入。查看 `shell_topology` 分开统计开壳、闭壳和未归入壳的面。闭壳本身不计为实体，壳体积分不能用于补算实料。
+- 名称对照仅忽略英文字母 A 至 Z 的大小写。其他字符按原拼写核对，包括文件名和配置名，以免把两个文件合成一个。
+- `occurrence_review.affected` 是按 STEP 安装位去重的待核数，`geometry`、`bom` 和 `placement` 的原因可能重叠，不能相加。未核的类别为空。形状问题看 `geometry_by_issue`。另看 `placement.frame_status` 和 `placement.matched_volume_status`，分别回答安装位是否全部配对，以及已匹配位置的体积是否可确认。即便 `snapshot_position` 为零，仍可能有开壳、无实体或安装位体积待核。
+- 原生安装位未配对时看 `review` 里的 `snapshot_position`。STEP 侧的问题归到各自的 `step_occurrence`，其中 `placement.instance` 指向可确定的原生实例。两侧都有待核行时，不能把行数相加当作丢失的零件数。组内体积排序相符时，仍可能发现两个安装位的体积互换。
+- 快照和写出来自两次重建。可动件、定义坐标系改变或隐藏件都可能造成差异。位置匹配不保证几何和装配正确。没有有效实体时，即便坐标系吻合，体积仍不能确认。
+- 结果仅覆盖这次导出。体积相符也不能确认位置、形状、装配完整性或草图约束，仍需看原生文件及下游检查。
+
 ### 工程图检查
 
 投影与剖切只能引用前面已建立的视图。启用明细栏且指定视图时必须能找到该视图。生成后检查投影边、视图范围、引用配置、比例和投影法。完全越界的视图会阻止导出，部分越界的视图列入 partial_views。检查范围基于视图外框，需另看 PDF 核实尺寸、图框、明细栏、遮挡和裁切。

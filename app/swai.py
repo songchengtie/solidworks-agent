@@ -130,7 +130,16 @@ def rotation(
     return read(resolve_rotation, job, component, axis_mate, degrees, result_job)
 
 
-TOOLS = (jobs, facets, catalog, find, inspect_doc, checks, mates, exact, trial_plan, rotation)
+def step_check(job: str, step: int = 1, file: str = "", limit: int = 8,
+               offset: int = 0, snapshot: str = "") -> dict[str, Any]:
+    """复读只读 export 任务中的 STEP，检查遗漏实体、开壳与原生体积。有 BOM 时按名称复核数量和单件体积。file 填导出文件名，默认检查顶层。snapshot 可填同输入装配快照 JOB，核对总装坐标系和逐安装位体积。不会启动 SW。"""
+    import stepcheck
+
+    engine.window(limit, offset)
+    return stepcheck.check(job, step, file, limit, offset, snapshot)
+
+
+TOOLS = (jobs, facets, catalog, step_check, find, inspect_doc, checks, mates, exact, trial_plan, rotation)
 
 
 def page_png(paper, page, width):
@@ -166,7 +175,7 @@ class Parser(argparse.ArgumentParser):
         raise ValueError(message)
 
 
-def main():
+def main(argv=None):
     parser = Parser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--db", type=Path, default=DB)
     parser.add_argument("--catalog", type=Path, default=CAT)
@@ -178,7 +187,9 @@ def main():
                 cmd.add_argument(k, type=p.annotation)
             else:
                 option = "--" + k.replace("_", "-")
-                if p.annotation is bool:
+                if fn is step_check and k == "snapshot":
+                    cmd.add_argument(option, default=p.default, help="同输入的已登记装配快照 JOB，核对 STEP 安装位及其体积")
+                elif p.annotation is bool:
                     cmd.add_argument(option, action="store_true")
                 else:
                     cmd.add_argument(option, default=p.default, type=p.annotation)
@@ -202,7 +213,7 @@ def main():
     p.add_argument("page", type=int)
     p.add_argument("out", type=Path)
     p.add_argument("--width", type=int, default=1400)
-    args = vars(parser.parse_args())
+    args = vars(parser.parse_args(argv))
     globals()["DB"] = args.pop("db")
     globals()["CAT"] = args.pop("catalog")
     action = args.pop("action")

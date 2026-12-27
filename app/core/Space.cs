@@ -36,6 +36,50 @@ public sealed partial class Batch {
             }
         }
     }
+    // A directional search may settle on the wrong adjoining rim. Evaluate
+    // additional supports on each body independently. Never take a point on
+    // an extended circle or torus without checking the actual trimmed entity.
+    static D RefineRoundSupport(IBody2 body,double[] pose,double[] box,int k){
+        int i=k%3,sign=k<3?-1:1;
+        var direction=new[]{sign*pose[i],sign*pose[i+3],sign*pose[i+6]};
+        double before=box[k],best=before;
+        int tested=0,matched=0;
+        double[] point=null;
+        string source=null;
+        void Test(string kind,double[] p,Func<double,double,double,object> closest){
+            bool torus=kind=="torus";
+            int count=torus?8:7;
+            if(p.Length<count||!p.Take(count).All(FiniteExtent)||p[6]<=0)return;
+            if(torus&&(p[7]<=0||p[6]<=p[7]))return; // regular ring tori only
+            var axis=p.Skip(3).Take(3).ToArray();
+            double norm=Dot(axis,axis);
+            if(norm<1e-12)return;
+            var radial=Sub(direction,Times(axis,Dot(direction,axis)/norm));
+            double length=Length(radial);
+            if(length<1e-12)return;
+            var target=Sub(p.Take(3).ToArray(),Times(radial,-p[6]/length));
+            if(torus)target=Sub(target,Times(direction,-p[7]/Length(direction)));
+            tested++;
+            var xyz=Numbers(closest(target[0],target[1],target[2])).Take(3).ToArray();
+            if(xyz.Length!=3||!xyz.All(FiniteExtent)||Length(Sub(xyz,target))>1e-8)return;
+            matched++;
+            double value=pose[9+i]+sign*1000*Dot(direction,xyz);
+            if(!FiniteExtent(value))return;
+            if(sign*(value-best)>0){best=value;source=kind;point=Times(xyz,1000);}
+            else if(point==null&&Math.Abs(value-best)<1e-8){source=kind;point=Times(xyz,1000);}
+        }
+        foreach(IEdge edge in Values(body.GetEdges())){
+            var curve=edge.GetCurve() as ICurve;
+            if(curve!=null&&curve.IsCircle())Test("circle",Numbers(curve.CircleParams),edge.GetClosestPointOn);
+        }
+        foreach(IFace2 face in Values(body.GetFaces())){
+            var surface=face.GetSurface() as ISurface;
+            if(surface!=null&&surface.IsTorus())Test("torus",Numbers(surface.TorusParams),face.GetClosestPointOn);
+        }
+        box[k]=best;
+        return new D{{"index",k},{"tested",tested},{"matched",matched},{"before_mm",before},
+                     {"after_mm",best},{"source",source},{"point_mm",point}};
+    }
     static void ReadSpace(IComponent2 c,D row,bool assembly){
         var data=new D{{"assembly",assembly}};
         row["space"]=data;
@@ -83,16 +127,31 @@ public sealed partial class Batch {
                     var before=(double[])a.Clone();
                     var copyBefore=(double[])placed.Clone();
                     double raw=Enumerable.Range(0,6).Max(k=>Math.Abs(placed[k]-a[k]));
+                    var supports=new System.Collections.Generic.List<D>();
                     for(int k=0;k<6;k++)if(Math.Abs(placed[k]-a[k])>1e-4){
                         RefineAxis(b,pose,a,k);
                         RefineAxis(tmp,identity,placed,k);
+                        if(Math.Abs(placed[k]-a[k])>1e-4){
+                            try{
+                                var localBox=(double[])a.Clone();
+                                var copyBox=(double[])placed.Clone();
+                                var local=RefineRoundSupport(b,pose,localBox,k);
+                                var copy=RefineRoundSupport(tmp,identity,copyBox,k);
+                                supports.Add(new D{{"axes",local},{"copy",copy}});
+                                a[k]=localBox[k];
+                                placed[k]=copyBox[k];
+                            }
+                            catch(Exception e)when(OptionalRead(e)){
+                                supports.Add(new D{{"index",k},{"error",Err(e)}});
+                            }
+                        }
                     }
                     if(checkBox==null)checkBox=(double[])placed.Clone();
                     else for(int k=0;k<6;k++)checkBox[k]=k<3?Math.Min(checkBox[k],placed[k]):Math.Max(checkBox[k],placed[k]);
                     double delta=Enumerable.Range(0,6).Max(k=>Math.Abs(placed[k]-a[k]));
                     if(raw>1e-4)
                         different.Add(new D{{"body_index",verified},{"initial_delta_mm",raw},{"initial_axes_mm",before},
-                                          {"initial_copy_mm",copyBefore},{"max_mm",delta},{"via_axes_mm",a},{"via_copy_mm",placed}});
+                                          {"initial_copy_mm",copyBefore},{"max_mm",delta},{"via_axes_mm",a},{"via_copy_mm",placed},{"round_support",supports}});
                     worst=Math.Max(worst,delta);
                     verified++;
                 });
