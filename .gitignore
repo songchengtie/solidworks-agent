@@ -6,6 +6,7 @@ __pycache__/
 *.tmp
 *.log
 app/bin/swjob.exe
+app/bin/SwJob.Tools.exe
 app/bin/SwJob.Core.dll
 app/bin/*.pdb
 .DS_Store

@@ -85,23 +85,7 @@ def verify_files(s, d, version):
 
 
 def session_info(d, engine, expected_failure=None):
-    info = phase(d, engine, expected_failure)
-    s = read(d / 'session.json')
-    require(s['exit_requested'] and s['frame_policy'] and s['frame_restored']
-            and not s['frame_visible_begin'] and not s['frame_visible_end'], 'frame or exit ' + str(d))
-    require(s['options_before'] == s['options_after'] and len(s['options_before']) == 3, 'setting mismatch')
-    require(not s.get('cleanup_error') and not s.get('preserved'), 'incomplete cleanup')
-    events = [json.loads(line) for line in (d / 'events.jsonl').read_text('utf-8-sig').splitlines()]
-    starts = [x for x in events if x['stage'] == 'updates.begin']
-    ends = [x for x in events if x['stage'] == 'updates.end']
-    require(len(starts) == len(ends) and all(not e['detail']['failed'] for e in ends), 'restore flags')
-    require(all(e['sw_pid'] == s['sw_pid'] for e in events), 'foreign event')
-    profiles = [x for x in events if x['stage'] == 'build_part.restored']
-    require(all(not x['detail']['failed'] for x in profiles), 'sketch option restoration')
-    info.update(start=s['start'], end=s['end'], born_utc=s['born_utc'], error=expected_failure,
-                frame_hidden_at_boundaries=True, prior_processes=len(s['existing']), restored_profiles=len(profiles),
-                restored_batches=len(ends), session_sha256=digest(d / 'session.json'))
-    return info
+    return phase(d, engine, expected_failure, detailed=True)
 
 
 def workload_stages(d, case):

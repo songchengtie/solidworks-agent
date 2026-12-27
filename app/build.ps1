@@ -29,6 +29,10 @@ $cli=(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'cli') -File -Filter '
 if ($LASTEXITCODE) { throw 'core build failed' }
 & $Compiler @common '/target:exe' "/reference:$lib" "/out:$tool" @cli
 if ($LASTEXITCODE) { throw 'cli build failed' }
+$helpers=(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'tools') -File -Filter '*.cs' | Sort-Object Name).FullName
+$helperExe=Join-Path $outDir 'SwJob.Tools.exe'
+& $Compiler @common '/target:exe' "/reference:$lib" "/out:$helperExe" @helpers
+if ($LASTEXITCODE) { throw 'job tools build failed' }
 if (!$DirectOnly) {
     $finder = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     $vcvars = & $finder -latest -products '*' -find 'VC\Auxiliary\Build\vcvars64.bat' | Select-Object -First 1

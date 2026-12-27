@@ -16,60 +16,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-
-def _pose(value):
-    if value is None:
-        return [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]
-    if not isinstance(value, list) or len(value) != 12 or not all(isinstance(x, (int, float)) for x in value):
-        raise ValueError("pose 必须是 12 个数的行向量变换")
-    return value
+from companion import read_json
 
 
 def make(spec: dict) -> dict:
-    required = ("id", "file", "template", "parts")
-    missing = [k for k in required if k not in spec]
-    if missing:
-        raise ValueError("缺少字段 " + ", ".join(missing))
-    template = Path(spec["template"]).resolve()
-    if template.suffix.lower() != ".asmdot" or not template.is_file():
-        raise ValueError("template 必须是存在的 .asmdot")
-    output = Path(spec["file"])
-    if output.is_absolute() or output.name != str(output):
-        raise ValueError("file 必须是任务工作目录内的单层文件名")
-    parts = spec["parts"]
-    if not isinstance(parts, list) or not parts:
-        raise ValueError("parts 必须是非空数组")
-    rows = []
-    keys = set()
-    for i, raw in enumerate(parts):
-        if not isinstance(raw, dict) or not raw.get("file") or not raw.get("key"):
-            raise ValueError(f"parts[{i}] 需要 file 和 key")
-        key = raw["key"]
-        if key.casefold() in keys:
-            raise ValueError(f"parts[{i}] key 重复")
-        keys.add(key.casefold())
-        item = {"file": raw["file"], "key": key, "config": raw.get("config", spec.get("config", "默认")),
-                "pose": _pose(raw.get("pose"))}
-        if "fixed" in raw:
-            item["fixed"] = bool(raw["fixed"])
-        rows.append(item)
-    mates = spec.get("mates", [])
-    if not isinstance(mates, list):
-        raise ValueError("mates 必须是数组")
-    after = spec.get("after", {"components": len(rows), "mates": len(mates)})
-    return {
-        "schema": 1,
-        "id": spec["id"], "engine": spec.get("engine", "inproc"),
-        "source": str(Path(spec.get("source", template.parent)).resolve()),
-        "units": "mm-deg",
-        "steps": [{
-            "op": "assembly_create", "file": output.as_posix(), "template": str(template),
-            "template_sha256": hashlib.sha256(template.read_bytes()).hexdigest(),
-            "config": spec.get("config", ""), "parts": rows, "mates": mates,
-            "defined": spec.get("defined", []), "after": after, "scan": bool(spec.get("scan", False)),
-        }],
-        "notes": "OpenDoc6 + AddComponents3 minimal assembly. AddComponent4 is not used.",
-    }
+    return read_json("manifest", "assembly", payload=spec)
 
 
 def _scan_job_id(job: str) -> str:

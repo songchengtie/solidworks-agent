@@ -1,4 +1,4 @@
 @echo off
 setlocal
-py -3.12 -B -X utf8 "%~dp0app\show.py" %*
+"%~dp0app\bin\SwJob.Tools.exe" show %*
 exit /b %errorlevel%
