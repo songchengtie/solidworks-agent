@@ -2,6 +2,14 @@
 
 [中文首页](README.md) · [使用指南](README.zh-CN.md) · [所有发行版](https://github.com/songchengtie/solidworks-agent/releases)
 
+## [v1.3.0](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.3.0) · 2026-12-28
+
+- `asm collect` 在一次 SOLIDWORKS 会话中采集整装干涉、零件外形和指定零件对的测量结果。可按干涉区域查体积与形心，对比改型前后的局部读数及待核项。
+- `asm candidates --scan-only` 筛出整装已报交叠、局部还没测过的空间候选。`--coverage` 区分可补测、受阻、未定、待核和已分类。预检保留 `Maß` 与 `Mass` 这类不同的 Windows 路径。[筛选示例](docs/candidate-coverage.md)
+- `step-check` 用原生装配和 BOM 核对 STEP 安装位、姿态、实体数及体积，单列游离面和壳。需另装 `cadquery-ocp`。
+- Windows 包加入 `SwJob.Tools.exe`。用 `sketch-evidence` 查看草图状态和试改记录，用 `compare-pairs` 对比测量，用 `pair-plan` 规划补测。[命令与示例](docs/native-tools.md)
+- 修复增量采集时的配合缓存失效、配置导出和工程图表格定位问题，改进反馈草稿脱敏。随包附[25 套装配实测与逐套数据](docs/national-assembly-benchmark.zh-CN.md)。
+
 ## [v1.2.1](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.2.1) · 2026-12-26
 
 - 新增主动 Issue / PR 提交引导与离线脱敏草稿工具（`app/feedback.py`，入口 `swmodel.cmd feedback` / `swjob.cmd feedback`）。
@@ -29,6 +37,14 @@
 ---
 
 ## Technical notes in English
+
+## [v1.3.0](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.3.0) · 2026-12-28
+
+- `asm collect` captures an assembly interference scan, part geometry and selected pair measurements in one SOLIDWORKS session. Inspect region volumes and centroids, then compare local readings and unresolved checks across revisions.
+- `asm candidates --scan-only` lists spatial candidates with a scan hit and no local measurement. `--coverage` distinguishes unmeasured, blocked, unknown, review and classified pairs. Preflight keeps distinct Windows paths such as `Maß` and `Mass` separate. [Filter examples](docs/candidate-coverage.md)
+- `step-check` checks STEP occurrences, poses, solid counts and volumes against the native assembly and BOM. It reports free faces and shells separately. Install `cadquery-ocp` for this feature.
+- The Windows package includes `SwJob.Tools.exe`. Inspect sketch status and dimension trials with `sketch-evidence`, compare readings with `compare-pairs` and plan follow-up measurements with `pair-plan`. [Commands and examples](docs/native-tools.md)
+- Fixed mate cache invalidation during incremental capture, configuration exports and drawing table placement. Improved feedback redaction. The package includes the [25-assembly study and per-case data](docs/national-assembly-benchmark.zh-CN.md).
 
 ## [v1.2.1] - 2026-12-26
 

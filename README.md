@@ -4,7 +4,7 @@
 
 面向 Claude Code、Codex、Cursor 等 AI 代理，提供千件级装配体离线索引、改型试装与干涉归因、全定义参数化建模、国标工程图与加工文件打包能力。
 
-[下载 v1.2.1](https://github.com/songchengtie/solidworks-agent/releases/download/v1.2.1/solidworks-agent-v1.2.1-win-x64.zip) · [中文使用指南](README.zh-CN.md) · [接入 MCP](README.zh-CN.md#接入-mcp) · [性能实测](docs/assembly-performance.zh-CN.md) · [问题反馈](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md) · [English](README.en.md)
+[下载 v1.3.0](https://github.com/songchengtie/solidworks-agent/releases/download/v1.3.0/solidworks-agent-v1.3.0-win-x64.zip) · [中文使用指南](README.zh-CN.md) · [接入 MCP](README.zh-CN.md#接入-mcp) · [性能实测](docs/assembly-performance.zh-CN.md) · [问题反馈](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md) · [English](README.en.md)
 
 <table>
   <tr>
@@ -74,7 +74,7 @@ SolidWorks Agent 聚焦于**千件级超大型装配体的多轮改型、整装�
 
 | 模块 | 核心能力 | 实测数据 |
 | --- | --- | --- |
-| **装配感知与增量采集** | 离线索引检索复用、配合与邻件；改件后增量重采；主分支提供 23 个只读 MCP 装配工具 | BR v4.1.7 单件修改重采 `360 s → 217 s` |
+| **装配感知与增量采集** | 离线索引检索复用、配合与邻件；改件后增量重采；提供 23 个只读 MCP 装配工具 | BR v4.1.7 单件修改重采 `360 s → 217 s` |
 | **装配几何采集** | 按安装位置提取零件外形，测量指定零件对的间距与干涉体积 | 国赛 25 套装配共采集 **932 个零件安装位、29,994 个面**，抽测 **1,066 对** |
 | **参数化零件建模** | 16 类原生特征：拉伸/切除、旋转、槽口、阵列、镜像、抽壳、斜基准面、放样、弯管与螺旋扫描 | 国赛 29 件 100% 冷复开完全定义 |
 | **装配配合与运动校验** | 13 类原生配合：同心、宽度、对称、限位、齿条及齿轮配合（支持导入件圆柱面）；临时角度驱动校验 | 17T : 136T 齿轮实测 `-40° → +5.000°` |
@@ -90,12 +90,14 @@ SolidWorks Agent 聚焦于**千件级超大型装配体的多轮改型、整装�
 
 ### 1. 安装与环境自检
 
-下载 [v1.2.1 预编译包](https://github.com/songchengtie/solidworks-agent/releases/download/v1.2.1/solidworks-agent-v1.2.1-win-x64.zip) 并解压，在目录内打开 PowerShell 执行：
+下载 [v1.3.0 预编译包](https://github.com/songchengtie/solidworks-agent/releases/download/v1.3.0/solidworks-agent-v1.3.0-win-x64.zip) 并解压，在目录内打开 PowerShell 执行：
 
 ```powershell
 py -3.12 -m pip install -r .\app\requirements.txt
 .\swjob.cmd doctor --json
 ```
+
+`doctor` 显示内部版本 `1.0.0`。v1.3.0 已包含[原生任务工具](docs/native-tools.md)和[空间候选筛选](docs/candidate-coverage.md)。如需回读 STEP，另装 `cadquery-ocp`。
 
 ### 2. 采集装配快照并离线查询
 
@@ -108,7 +110,7 @@ py -3.12 -m pip install -r .\app\requirements.txt
 
 ### 3. 接入 MCP（Claude Code / Codex / Cursor）
 
-将以下配置合并至客户端的 `mcpServers` 字段并修正为实际解压路径（主分支的 `--assembly-only` 提供 23 个只读工具，默认模式提供 44 个，建模与导出操作通过 CLI 执行）：
+将以下配置合并至客户端的 `mcpServers` 字段并修正为实际解压路径（`--assembly-only` 提供 23 个只读工具，默认模式提供 44 个，建模与导出操作通过 CLI 执行）：
 
 ```json
 {

@@ -4,7 +4,7 @@ A **SOLIDWORKS 2024** automation engine built for **professional mechanical desi
 
 Provides AI agents (Claude Code, Codex, Cursor) with offline assembly indexing, isolated trial-fits, interference root-cause attribution, fully defined parametric modeling, GB engineering drawings, and material-sorted fabrication packs.
 
-[Download v1.2.1](https://github.com/songchengtie/solidworks-agent/releases/download/v1.2.1/solidworks-agent-v1.2.1-win-x64.zip) · [中文首页](README.md) · [中文指南](README.zh-CN.md) · [Benchmarks](docs/assembly-performance.zh-CN.md) · [Report an issue](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md)
+[Download v1.3.0](https://github.com/songchengtie/solidworks-agent/releases/download/v1.3.0/solidworks-agent-v1.3.0-win-x64.zip) · [中文首页](README.md) · [中文指南](README.zh-CN.md) · [Benchmarks](docs/assembly-performance.zh-CN.md) · [Report an issue](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md)
 
 <table>
   <tr>
@@ -74,7 +74,7 @@ SolidWorks Agent focuses specifically on **multi-round revision workflows, assem
 
 | Module | Capabilities | Measured Result |
 | --- | --- | --- |
-| **Assembly Index & MCP** | Offline lookup for reuse, mates, nearby parts; incremental recapture; 23 read-only assembly tools on `main` | `BR v4.1.7` single-part edit: `360 s → 217 s` |
+| **Assembly Index & MCP** | Offline lookup for reuse, mates, nearby parts; incremental recapture; 23 read-only assembly tools | `BR v4.1.7` single-part edit: `360 s → 217 s` |
 | **Assembly Geometry** | Capture geometry by occurrence and measure clearance and interference volume for selected pairs | **932 part occurrences, 29,994 faces** and **1,066 pairs** across 25 assemblies |
 | **Parametric Modeling** | 16 native features: extrude/cut, revolve, slots, patterns, mirror, shell, tilted planes, loft, pipe sweep, helix | 29/29 exam parts fully defined on reopen |
 | **Mates & Motion Checks** | 13 native mate types incl. width, symmetric, limit, rack/pinion, gear (supports imported cylinder faces) | 17T:136T gear test: `-40° → +5.000°` |
@@ -104,9 +104,11 @@ py -3.12 -m pip install -r .\app\requirements.txt
 
 > If a fresh installation reports `lock_state: "absent"`, follow the one-time lock initialization command in the [setup guide](README.zh-CN.md#安装和检查).
 
+`doctor` reports the internal version `1.0.0`. The v1.3.0 ZIP includes the [native job tools](docs/native-tools.md) and [candidate filters](docs/candidate-coverage.md). For STEP readback, install `cadquery-ocp` separately.
+
 ### Connect MCP (Claude Code / Codex / Cursor)
 
-Merge the following entry into your client's `mcpServers` configuration and adjust the executable path. On `main`, `--assembly-only` exposes **23 read-only tools** and the default server exposes **44 tools**. CAD write and export jobs run via the CLI.
+Merge the following entry into your client's `mcpServers` configuration and adjust the executable path. `--assembly-only` exposes **23 read-only tools** and the default server exposes **44 tools**. CAD write and export jobs run via the CLI.
 
 ```json
 {
