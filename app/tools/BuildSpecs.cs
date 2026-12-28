@@ -115,6 +115,7 @@ namespace SwJob.Tools
             }
             Check(parts.Count != 0, "bad_batch", "parts must be a nonempty array");
             var mates = spec.Items("mates", true);
+            Plan.ValidateNewAssembly(parts.ToArray(), mates);
             var step = new D
             {
                 ["op"] = "assembly_create", ["file"] = Base(spec.S("file")),

@@ -84,9 +84,17 @@ namespace SwJob.Tests
                 id = "assembly", file = AssemblyFile, config = Config, source = Source, template,
                 parts = new[] { new { key = "a", file = PartFile }, new { key = "b", file = PartFile } }
             }));
+            Reject("shortcut refuses coordinate-only assembly", () => BuildSpecs.Assembly(spec));
+            D face(string key) => new D { ["key"] = key, ["normal"] = new[] { 0, 0, 1 }, ["witness"] = new[] { 0, 0, 0 } };
+            spec["mates"] = new[] { new D { ["kind"] = "parallel", ["name"] = "align",
+                                              ["a"] = face("a"), ["b"] = face("b") } };
+            spec = Copy(spec);
             var assembly = Copy(BuildSpecs.Assembly(spec)).Items("steps").Single();
             Test("default poses", assembly.Items("parts").All(p => Records.Equal(p.Arr("pose"), Pose)));
-            Test("expected component count", assembly.Obj("after").I("components") == 2 && assembly.Obj("after").I("mates") == 0);
+            Test("expected component count", assembly.Obj("after").I("components") == 2 && assembly.Obj("after").I("mates") == 1);
+            var fixedSpec = Copy(spec);
+            foreach (var part in fixedSpec.Items("parts")) part["fixed"] = true;
+            Reject("shortcut refuses all fixed with mate", () => BuildSpecs.Assembly(fixedSpec));
             spec.Items("parts")[1]["key"] = "A";
             Reject("case insensitive duplicate component", () => BuildSpecs.Assembly(spec));
             spec.Items("parts")[1]["key"] = "b";

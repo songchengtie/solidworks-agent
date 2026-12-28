@@ -281,6 +281,7 @@ public sealed partial class Batch {
         ReadBack(tree,s.Items("set",true));
         Check(new HashSet<string>(names,CI).SetEquals(tree.Mates.Keys),"mate_set","配合名集合不符合预期");
         foreach(var link in links)ValidateMate(doc,tree.Mates[link.Name],link,false);
+        VerifyMateCoverage(s,expected,keys,tree,links);
         foreach(var key in Strings(s.Arr("defined",true))){
             var c=Member(all,keys[key]);
             if(s.S("op")=="assembly_create"&&c.IsFixed())continue;

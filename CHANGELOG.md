@@ -2,6 +2,12 @@
 
 [中文首页](README.md) · [使用指南](README.zh-CN.md) · [所有发行版](https://github.com/songchengtie/solidworks-agent/releases)
 
+## [v1.3.1](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.3.1) · 2026-12-28
+
+- 修复多件装配全部固定、零配合仍能通过验收的问题。新建装配时，所有实例必须通过配合连通。可固定基准件，也可保留转动或滑动自由度。
+- 编辑旧装配时，新增组件需要接入保留的组件。生产模式在保存前和独立复开后检查新增配合的启用状态及实际引用的实例。
+- 旧的纯坐标建装清单需要补充配合。已有文件仍可只读检查。[配合检查与错误处理](docs/mate-coverage.md)
+
 ## [v1.3.0](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.3.0) · 2026-12-28
 
 - `asm collect` 在一次 SOLIDWORKS 会话中采集整装干涉、零件外形和指定零件对的测量结果。可按干涉区域查体积与形心，对比改型前后的局部读数及待核项。
@@ -37,6 +43,12 @@
 ---
 
 ## Technical notes in English
+
+## [v1.3.1](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.3.1) · 2026-12-28
+
+- Fixed acceptance of all-fixed, mate-free assemblies. New multi-component assemblies must connect every occurrence through mates. A fixed base and intended rotation or sliding remain supported.
+- When editing an assembly, connect new components to the retained assembly. Production jobs check that new mates are active and reference the intended occurrences before saving and after an independent reopen.
+- Add mates to existing coordinate-only build plans. Read-only inspection of existing files remains available. [Mate checks and errors](docs/mate-coverage.md)
 
 ## [v1.3.0](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.3.0) · 2026-12-28
 

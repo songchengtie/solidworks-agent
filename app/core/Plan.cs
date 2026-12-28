@@ -91,6 +91,7 @@ public sealed partial class Plan {
                     break;
                 default: ValidateModel(step,known);ReusePlan(step,p.Files);break;
             }
+            if(op=="assembly")ValidateAssemblyInsert(step);
             if(op=="export"||op=="drawing_sheet"||op=="fab_pack")p.ReserveExports(step,outputs);
             if(Writes(step))Check(targets.Add(step.S("file")),"duplicate_output","同一文档的写入请合并为一步，保证逐份复开 "+step.S("file"));
         }

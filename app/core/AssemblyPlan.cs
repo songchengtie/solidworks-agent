@@ -25,14 +25,21 @@ public sealed partial class Plan {
             if(x.ContainsKey("fixed"))x.B("fixed");
         }
         Check(parts.Length>0&&parts.Length<=1000,"bad_batch","装配至少需要一个零件");
-        var names=new HashSet<string>(CI);
-        foreach(var m in s.Items("mates",true)){
-            ValidateMateSpec(m,keys,names,false);
-        }
+        ValidateNewAssembly(parts,s.Items("mates",true));
         if(s.ContainsKey("defined"))foreach(var key in Strings(s.Arr("defined")))Check(keys.Contains(key),"unknown_binding",key);
         if(s.ContainsKey("after")){var after=s.Obj("after");after.Only("components mates");Check(after.I("components")==parts.Length&&after.I("mates")==s.Items("mates",true).Length,"count_contract","最小装配数量与计划不符");}
         s.B("scan",false);
         files.Add(file);
+    }
+    // Also used by the native shortcut before it writes a .plan.json.
+    public static void ValidateNewAssembly(D[] parts,D[] mates){
+        var keys=new HashSet<string>(parts.Select(p=>p.S("key")),CI);
+        var names=new HashSet<string>(CI);
+        foreach(var m in mates)ValidateMateSpec(m,keys,names,false);
+        if(parts.Length<2)return;
+        Check(mates.Length>0,"assembly_mates_required","多件装配必须有实例间配合。pose 和 fixed 只能用于定位，不能代替配合。");
+        Check(!parts.All(p=>p.B("fixed")),"assembly_all_fixed","不能固定全部实例。保留基准件固定，其余实例用配合定位。");
+        MateCoverage.Connect(keys,mates.Select(MateCoverage.Ends));
     }
     static void PoseCheck(double[] p){
         for(int i=0;i<3;i++)for(int j=0;j<=i;j++){
@@ -121,6 +128,22 @@ public sealed partial class Plan {
         var pre=s.Obj("before");var post=s.Obj("after");
         Check(pre.I("components")-s.Items("remove",true).Length+s.Items("insert",true).Length==post.I("components")
            && pre.I("mates")-s.I("lost_mates",0)+mates.Length==post.I("mates") && s.I("lost_mates",0)>=0,"count_contract","数量变化与计划不符");
+    }
+    static void ValidateAssemblyInsert(D s){
+        var after=s.Obj("after");
+        if(after.I("components")<2)return;
+        var added=s.Items("insert",true);
+        var retained=after.I("components")-added.Length;
+        // Suppressed occurrences are included in the recorded component count.
+        // Where their active count is unknown, check the rebuilt configuration.
+        if(s.Arr("suppress",true).Length==0&&s.Arr("unsuppress",true).Length==0)
+            Check(after.I("mates")>0,"assembly_mates_required","多件装配不能以零配合验收。");
+        if(added.Length==0)return;
+        var keys=new HashSet<string>(added.Select(x=>x.S("key")),CI);
+        var baseKeys=s.Items("bind",true).Select(x=>x.S("key")).ToArray();
+        Check(retained==0||baseKeys.Length>0,"assembly_disconnected","请用 bind 指定已有组件，并通过配合连接新增实例。");
+        keys.UnionWith(baseKeys);
+        MateCoverage.Connect(keys,s.Items("mates",true).Select(MateCoverage.Ends),baseKeys);
     }
     static void ValidateMateSpec(D m,HashSet<string> labels,HashSet<string> names,bool strictGeometry){
         m.Only("name kind a b lock role reason distance angle_deg min_distance max_distance min_angle_deg max_angle_deg ratio_numerator ratio_denominator reverse diameter width_a width_b tab_a tab_b constraint_type percent flip plane");

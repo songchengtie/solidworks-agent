@@ -25,6 +25,7 @@ public static class Util {
     public const string IssueUrl = "https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md";
     public const string PrUrl = "https://github.com/songchengtie/solidworks-agent/compare";
     static readonly HashSet<string> RoutineErrorCodes = new HashSet<string>(new[]{
+        "assembly_mates_required","assembly_all_fixed","assembly_disconnected",
         "usage","bad_id","bad_schema","bad_engine","bad_batch","unsupported_operation","missing_file",
         "unsafe_name","invalid_field","unknown_field","invalid_number","invalid_vector","invalid_json",
         "no_change","duplicate_dimension","duplicate_output","duplicate_target","duplicate_component",

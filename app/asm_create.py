@@ -126,7 +126,11 @@ def main(argv):
         raise SystemExit("用法: assembly.py plan|run SPEC.json")
     spec_path = Path(argv[2])
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
-    manifest = make(spec)
+    try:
+        manifest = make(spec)
+    except ValueError as exc:
+        print(json.dumps({"state": "rejected", "error": {"message": str(exc)}}, ensure_ascii=False))
+        raise SystemExit(2) from None
     out = spec_path.with_suffix(".plan.json")
     out.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"manifest": str(out.resolve()), "state": "planned", "execute": argv[1] == "run"}, ensure_ascii=False))

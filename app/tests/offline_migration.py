@@ -276,6 +276,53 @@ def main() -> None:
         if not merged["cold_reopen"] or merged["planned_writes"] != ["NewPart.SLDPRT", "NewAsm.SLDASM"]:
             raise AssertionError(("merged pipeline mismatch", merged))
 
+        # Instance connectivity is separate from full restraint and file identity.
+        def parts(count):
+            return [dict(key=f"p{i}", file="A.SLDPRT", config="Default", pose=POSE, fixed=(i == 0))
+                    for i in range(count)]
+
+        def face(i):
+            return dict(key=f"p{i}", normal=[0, 0, 1], witness=[0, 0, 0])
+
+        def pair(i, j):
+            return dict(name=f"m{i}-{j}", kind="parallel", a=face(i), b=face(j))
+
+        def creation(items, **options):
+            step = dict(op="assembly_create", file="NewAsm.SLDASM", template=str(asmtpl),
+                        template_sha256=asmtpl_sha, parts=items, **options)
+            return dict(base, steps=[step])
+
+        fixed = [dict(x, fixed=True) for x in parts(33)]
+        reject("all_fixed_33", creation(fixed, mates=[], after=dict(components=33, mates=0)),
+               "assembly_mates_required")
+        reject("poses_without_counts", creation(parts(2)), "assembly_mates_required")
+        reject("all_float_empty", creation([dict(x, fixed=False) for x in parts(2)], mates=[]),
+               "assembly_mates_required")
+        reject("all_fixed_with_link", creation(fixed[:2], mates=[pair(0, 1)]), "assembly_all_fixed")
+        reject("token_link", creation(parts(33), mates=[pair(0, 1)]), "assembly_disconnected")
+        reject("two_islands", creation(parts(4), mates=[pair(0, 1), pair(2, 3)]), "assembly_disconnected")
+        reject("unlinked_fixed_base", creation(parts(3), mates=[pair(1, 2)]), "assembly_disconnected")
+        run("moving_chain", creation(parts(3), mates=[pair(1, 2), pair(0, 1)]))
+        run("floating_pair", creation([dict(x, fixed=False) for x in parts(2)], mates=[pair(0, 1)]))
+        run("width_connection", creation(parts(3), mates=[dict(
+            name="width", kind="width", width_a=face(0), width_b=face(1), tab_a=face(2), tab_b=face(2))]))
+        run("symmetric_third_owner", creation(parts(3), mates=[dict(
+            name="sym", kind="symmetric", a=face(0), b=face(1), plane=face(2))]))
+        reject("assembly_plane_not_owner", creation(parts(3), mates=[dict(
+            name="sym", kind="symmetric", a=face(0), b=face(1), plane={"assembly_plane": "Top"})]),
+            "assembly_disconnected")
+        edit = dict(op="assembly", file="A.SLDASM", config="Default",
+                    before=dict(components=2, mates=1), after=dict(components=4, mates=2),
+                    bind=[dict(key="p0", name="A-1", file="A.SLDPRT", config="Default")],
+                    insert=[{k: v for k, v in item.items() if k != "fixed"} for item in parts(3)[1:]],
+                    mates=[pair(1, 2)])
+        reject("insert_island", dict(base, steps=[edit]), "assembly_disconnected")
+        run("connected_insert", dict(base, steps=[dict(edit, mates=[pair(1, 2), pair(0, 1)],
+                                                       after=dict(components=4, mates=3))]))
+        reject("existing_zero_mates", dict(base, steps=[dict(op="assembly", file="A.SLDASM",
+               config="Default", before=dict(components=2, mates=0), after=dict(components=2, mates=0))]),
+               "assembly_mates_required")
+
         # Phase 2: new part features (tilted plane, slots, contours, linear_pattern,
         # mirror, shell, counterbore, countersink, helix_sweep), advanced mates
         # (width, symmetric, limit_distance, limit_angle), and base_trace incremental

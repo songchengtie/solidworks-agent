@@ -112,7 +112,12 @@ def main():
             (tmp / '原生' / name).write_bytes(b'Offline only')
         base = dict(id='case_ok', schema=1, units='mm-deg', source='原生', steps=[{'op': 'empty'}])
         a = dict(op='assembly', file='A.SLDASM', config='默认', before=dict(components=1, mates=0),
-                 after=dict(components=2, mates=0), insert=[dict(key='added', file='P.SLDPRT', config='默认',
+                 after=dict(components=2, mates=1),
+                 bind=[dict(key='base', name='P-1', file='P.SLDPRT', config='默认')],
+                 mates=[dict(name='join', kind='coincident',
+                             a=dict(key='base', normal=[0,0,1], witness=[0,0,0]),
+                             b=dict(key='added', normal=[0,0,-1], witness=[0,0,0]))],
+                 insert=[dict(key='added', file='P.SLDPRT', config='默认',
                     pose=[0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 5, -3])])
         metadata = command('doctor')
         check('installed_2024', metadata['sw_version'].startswith('32.'), metadata)
@@ -155,7 +160,7 @@ def main():
         b.part('P.SLDPRT', '默认', trials=[change('D1@草图1', 3, 3.2)], edits=[change('D1@草图1', 3, 3.1)])
         rotation = [[0, 1, 0], [-1, 0, 0], [0, 0, 1]]
         check('python_transform', pose(rotation, (0, 5, -3)) == a['insert'][0]['pose'])
-        b.assembly('A.SLDASM', '默认', before=(1, 0), after=(2, 0), insert=a['insert'])
+        b.assembly('A.SLDASM', '默认', before=(1, 0), after=(2, 1), insert=a['insert'], bind=a['bind'], mates=a['mates'])
         manifest = b.inspect('A.SLDASM', config='默认', deep=True).write(tmp / 'api.json')
         check('python_manifest', command('plan', manifest)['steps'] == ['part', 'assembly', 'inspect'])
         try:
