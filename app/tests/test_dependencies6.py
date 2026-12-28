@@ -49,6 +49,42 @@ class Candidates(unittest.TestCase):
         self.assertTrue(row["paths_truncated"])
         self.assertTrue(row["conflicts"])
 
+    def test_name_and_owner_scope_do_not_expand_unicode(self):
+        root = "Maß/Main.SLDASM"
+        inputs = {root: "root", "Maß/gear/FLÜGEL.SLDPRT": "g",
+                  "Mass/FLÜGEL.SLDPRT": "other", "Maß/Strasse.SLDPRT": "s",
+                  "Maß/fi.SLDPRT": "f"}
+        row = dict(file=root, issues=[
+            dict(file=root, name="Straße.sldprt", code="missing_dependency"),
+            dict(file=root, name="ﬁ.sldprt", code="missing_dependency")],
+            path_review=[dict(file=root, name="flügel.sldprt",
+                              different_directory=True,
+                              candidate="Maß/gear/FLÜGEL.SLDPRT")])
+        first, second, indirect = deps.hints([row], inputs)
+        self.assertEqual((first["paths"], second["paths"]), ([], []))
+        self.assertEqual(indirect["paths"], ["Maß/gear/FLÜGEL.SLDPRT"])
+        self.assertFalse(indirect["beside_owner"])
+        self.assertFalse(indirect["conflicts"])
+
+    def test_root_filter_and_request_preserve_distinct_unicode_names(self):
+        roots = ["Maß/main.SLDASM", "Mass/main.SLDASM"]
+        request = dict(id="read", steps=[dict(op="dependencies", preflight=True, files=roots)])
+        inputs = dict.fromkeys(roots, "root")
+        rows = [dict(file=f, issues=[], path_review=[]) for f in roots]
+        records = {"request.json": request, "input.json": inputs, "output.json": inputs,
+                   "references-1.json": rows}
+        with (patch.object(db, "state", return_value=({}, Path(), "same")),
+              patch.object(db, "sealed"), patch.object(db, "native_status"),
+              patch.object(deps.snap, "load", side_effect=lambda s, d, name: records[name])):
+            self.assertEqual(deps.report("read", file="Maß\\MAIN.sldasm")["assemblies"], 1)
+            rows.reverse()
+            with self.assertRaisesRegex(ValueError, "清单不一致"):
+                deps.report("read")
+            rows[1] = rows[0]
+            request["steps"][0]["files"] = ["Mass/main.SLDASM", "Mass/MAIN.SLDASM"]
+            with self.assertRaisesRegex(ValueError, "路径重复"):
+                deps.report("read")
+
     def test_configuration_shortfall_is_not_a_missing_file(self):
         self.rows[0]["issues"] = [dict(file="A/main.SLDASM", name="z.SLDPRT",
                                        code="missing_configuration", missing=["small", "large"])]

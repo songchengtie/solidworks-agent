@@ -176,10 +176,11 @@ def assembly_invalidate(before: str, after: str) -> dict[str, Any]:
 
 
 def assembly_candidates(
-    job: str, scope: str = "root", other: str = "", direct: bool = False, offset: int = 0, limit: int = 8
+    job: str, scope: str = "root", other: str = "", direct: bool = False, offset: int = 0, limit: int = 8,
+    coverage: str = "all", scan_only: bool = False,
 ) -> dict[str, Any]:
-    """扫查整个装配或模块的空间相邻候选。other 指定第二个不相交的子树，只看两树之间的候选。direct 只列有直接配合的候选。"""
-    return broadphase.candidates(opened(job), scope, other, direct, offset, limit)
+    """扫查空间候选。other 限不相交子树间，direct 限直接配合。coverage 选 all、unmeasured 可补测、blocked 不可测、unknown 局部未定、review 整装待核或 classified 局部已分类。scan_only 只列整装已报而局部无记录的候选。"""
+    return broadphase.candidates(opened(job), scope, other, direct, offset, limit, coverage, scan_only)
 
 
 def assembly_clashes(
