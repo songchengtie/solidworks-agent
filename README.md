@@ -4,7 +4,16 @@
 
 面向 Claude Code、Codex、Cursor 等 AI 代理，提供千件级装配体离线索引、改型试装与干涉归因、全定义参数化建模、国标工程图与加工文件打包能力。
 
-[下载 v1.3.1](https://github.com/songchengtie/solidworks-agent/releases/download/v1.3.1/solidworks-agent-v1.3.1-win-x64.zip) · [中文使用指南](README.zh-CN.md) · [接入 MCP](README.zh-CN.md#接入-mcp) · [性能实测](docs/assembly-performance.zh-CN.md) · [问题反馈](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md) · [English](README.en.md)
+[下载 v1.3.1](https://github.com/songchengtie/solidworks-agent/releases/download/v1.3.1/solidworks-agent-v1.3.1-win-x64.zip) · [齿轮油泵演示 · 90 秒 MP4](https://github.com/songchengtie/solidworks-agent/releases/download/v1.3.1/solidworks-agent-gear-pump-demo-v3.3.mp4) · [中文使用指南](README.zh-CN.md) · [接入 MCP](README.zh-CN.md#接入-mcp) · [性能实测](docs/assembly-performance.zh-CN.md) · [问题反馈](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md) · [English](README.en.md)
+
+<details>
+<summary>展开预览 · 从草图标注到齿轮油泵总装</summary>
+
+[![齿轮油泵建模与装配预览，点击下载 90 秒有声版](docs/gear-pump-demo.webp)](https://github.com/songchengtie/solidworks-agent/releases/download/v1.3.1/solidworks-agent-gear-pump-demo-v3.3.mp4)
+
+看轴颈如何标注、齿槽如何阵列，再看两根齿轮轴依次就位。16 种零件共有 59 张完全定义的草图，整机包含 35 个实例和 68 个配合。片头模拟输入提示词，随后是 SOLIDWORKS 实机操作快放。
+
+</details>
 
 <table>
   <tr>
