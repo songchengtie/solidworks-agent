@@ -4,7 +4,7 @@
 
 面向 Claude Code、Codex、Cursor 等 AI 代理，提供千件级装配体离线索引、改型试装与干涉归因、全定义参数化建模、国标工程图与加工文件打包能力。
 
-[下载 v1.3.1](https://github.com/songchengtie/solidworks-agent/releases/download/v1.3.1/solidworks-agent-v1.3.1-win-x64.zip) · [齿轮油泵演示 · 90 秒 MP4](https://github.com/songchengtie/solidworks-agent/releases/download/v1.3.1/solidworks-agent-gear-pump-demo-v3.3.mp4) · [中文使用指南](README.zh-CN.md) · [接入 MCP](README.zh-CN.md#接入-mcp) · [性能实测](docs/assembly-performance.zh-CN.md) · [问题反馈](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md) · [English](README.en.md)
+[下载 v1.4.0](https://github.com/songchengtie/solidworks-agent/releases/download/v1.4.0/solidworks-agent-v1.4.0-win-x64.zip) · [齿轮油泵演示 · 90 秒 MP4](https://github.com/songchengtie/solidworks-agent/releases/download/v1.3.1/solidworks-agent-gear-pump-demo-v3.3.mp4) · [中文使用指南](README.zh-CN.md) · [接入 MCP](README.zh-CN.md#接入-mcp) · [性能实测](docs/assembly-performance.zh-CN.md) · [问题反馈](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md) · [English](README.en.md)
 
 [![齿轮油泵建模与装配预览，点击下载 90 秒有声版](docs/gear-pump-demo.webp)](https://github.com/songchengtie/solidworks-agent/releases/download/v1.3.1/solidworks-agent-gear-pump-demo-v3.3.mp4)
 
@@ -94,14 +94,14 @@ SolidWorks Agent 聚焦于**千件级超大型装配体的多轮改型、整装�
 
 ### 1. 安装与环境自检
 
-下载 [v1.3.1 预编译包](https://github.com/songchengtie/solidworks-agent/releases/download/v1.3.1/solidworks-agent-v1.3.1-win-x64.zip) 并解压，在目录内打开 PowerShell 执行：
+下载 [v1.4.0 预编译包](https://github.com/songchengtie/solidworks-agent/releases/download/v1.4.0/solidworks-agent-v1.4.0-win-x64.zip) 并解压，在目录内打开 PowerShell 执行：
 
 ```powershell
 py -3.12 -m pip install -r .\app\requirements.txt
 .\swjob.cmd doctor --json
 ```
 
-`doctor` 显示内部版本 `1.0.0`。v1.3.1 已包含[原生任务工具](docs/native-tools.md)和[空间候选筛选](docs/candidate-coverage.md)。如需回读 STEP，另装 `cadquery-ocp`。
+`doctor` 显示内部版本 `1.0.0`。v1.4.0 已包含[原生任务工具](docs/native-tools.md)和[空间候选筛选](docs/candidate-coverage.md)。如需回读 STEP，另装 `cadquery-ocp`。
 
 新建多件装配时，零件实例之间需要有真实配合。参阅[配合检查与错误处理](docs/mate-coverage.md)。
 
@@ -132,6 +132,8 @@ py -3.12 -m pip install -r .\app\requirements.txt
 连接后可向 AI 发出指令：“使用 `assembly_list` 查找 `robot01`，将所有名称包含‘轴套’的零件按子装配分组，并列出其直接配合对象与静态干涉结果。”
 
 ### 4. 导出国标工程图与加工包
+
+矩形板可用 [孔组标注](docs/hole-chains.md) 在视图上直接标出孔位、孔距、孔径和沉头。公差按输入写入，导出前核对尺寸值和悬空状态。
 
 ```powershell
 .\swjob.cmd sheet quick drw01 C:\CAD\Robot\Robot.SLDASM --formats slddrw,pdf,dwg --bom --out .\drw --execute

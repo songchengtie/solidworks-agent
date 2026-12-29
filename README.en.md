@@ -4,7 +4,7 @@ A **SOLIDWORKS 2024** automation engine built for **professional mechanical desi
 
 Provides AI agents (Claude Code, Codex, Cursor) with offline assembly indexing, isolated trial-fits, interference root-cause attribution, fully defined parametric modeling, GB engineering drawings, and material-sorted fabrication packs.
 
-[Download v1.3.1](https://github.com/songchengtie/solidworks-agent/releases/download/v1.3.1/solidworks-agent-v1.3.1-win-x64.zip) · [Gear pump demo · 90 s MP4](https://github.com/songchengtie/solidworks-agent/releases/download/v1.3.1/solidworks-agent-gear-pump-demo-v3.3.mp4) · [中文首页](README.md) · [中文指南](README.zh-CN.md) · [Benchmarks](docs/assembly-performance.zh-CN.md) · [Report an issue](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md)
+[Download v1.4.0](https://github.com/songchengtie/solidworks-agent/releases/download/v1.4.0/solidworks-agent-v1.4.0-win-x64.zip) · [Gear pump demo · 90 s MP4](https://github.com/songchengtie/solidworks-agent/releases/download/v1.3.1/solidworks-agent-gear-pump-demo-v3.3.mp4) · [中文首页](README.md) · [中文指南](README.zh-CN.md) · [Benchmarks](docs/assembly-performance.zh-CN.md) · [Report an issue](https://github.com/songchengtie/solidworks-agent/issues/new?template=bug.md)
 
 [![Gear pump modeling and assembly preview. Click to download the 90-second video with sound](docs/gear-pump-demo.webp)](https://github.com/songchengtie/solidworks-agent/releases/download/v1.3.1/solidworks-agent-gear-pump-demo-v3.3.mp4)
 
@@ -108,7 +108,9 @@ py -3.12 -m pip install -r .\app\requirements.txt
 
 > If a fresh installation reports `lock_state: "absent"`, follow the one-time lock initialization command in the [setup guide](README.zh-CN.md#安装和检查).
 
-`doctor` reports the internal version `1.0.0`. The v1.3.1 ZIP includes the [native job tools](docs/native-tools.md) and [candidate filters](docs/candidate-coverage.md). For STEP readback, install `cadquery-ocp` separately.
+For rectangular plates, [dimension hole groups](docs/hole-chains.md#english) directly on the part view. You can specify hole sizes, spacing, countersinks and tolerances.
+
+`doctor` reports the internal version `1.0.0`. The v1.4.0 ZIP includes the [native job tools](docs/native-tools.md) and [candidate filters](docs/candidate-coverage.md). For STEP readback, install `cadquery-ocp` separately.
 
 [Mate checks for multi-component assemblies](docs/mate-coverage.md)
 

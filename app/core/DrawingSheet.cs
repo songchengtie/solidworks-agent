@@ -10,7 +10,7 @@ namespace SwJob {
 public sealed partial class Plan {
     static readonly string[] SheetFormats={"slddrw","pdf","dwg","dxf"};
     static void DrawingSheetPlan(D s,HashSet<string> files){
-        s.Only("op file config template template_sha256 sheet_scale first_angle font views auto_dimensions bom notes formats out_dir rebuild strip_dxf_watermark count_visible_edges");
+        s.Only("op file config template template_sha256 sheet_scale first_angle font views auto_dimensions dimensions bom notes formats out_dir rebuild strip_dxf_watermark count_visible_edges");
         RequireDoc(s,files);
         s.S("config","");
         string rb=s.S("rebuild","auto");Check(rb=="full"||rb=="auto"||rb=="none","bad_rebuild",rb);
@@ -63,6 +63,10 @@ public sealed partial class Plan {
             viewNames.Add(viewName);
         }
         if(viewNames.Count==0)viewNames.UnionWith(new[]{"主视","俯视","左视","轴测"});
+        if(s.ContainsKey("dimensions")){
+            Check(!isAsm&&!s.B("auto_dimensions"),"bad_drawing_dimensions","显式尺寸仅支持零件，不能同时导入模型尺寸");
+            DrawingDimensionsPlan(s.Items("dimensions"),viewNames);
+        }
         if(s.ContainsKey("bom")){
             Check(isAsm,"bom_require_assembly","明细栏仅支持装配工程图");
             var b=s.Obj("bom");
@@ -238,7 +242,7 @@ public sealed partial class Batch {
         bool firstAngle=spec.B("first_angle",true);
         string font=spec.S("font","仿宋");
         bool isAsm=srcDoc is IAssemblyDoc;
-        bool autoDims=spec.ContainsKey("auto_dimensions")?spec.B("auto_dimensions"):!isAsm;
+        bool autoDims=spec.ContainsKey("auto_dimensions")?spec.B("auto_dimensions"):!isAsm&&!spec.ContainsKey("dimensions");
         bool stripDxf=spec.B("strip_dxf_watermark",true);
         var formats=spec.ContainsKey("formats")?Strings(spec.Arr("formats")):new[]{"slddrw","pdf"};
         string srcPath=srcDoc.GetPathName();
@@ -365,6 +369,8 @@ public sealed partial class Batch {
             C.Report("drawing_sheet.rebuild",new{file=srcFile});
             drwDoc.ForceRebuild3(false);
             int insertedDims=0;
+            var marks=spec.Items("dimensions",true);
+            var placed=PlaceDrawingDimensions(drwDoc,drw,createdViews,marks,sheetW,sheetH);
             if(autoDims){
                 try{
                     // swImportModelItemsFromEntireModel=0, swInsertDimensionsMarkedForDrawing=32776
@@ -515,6 +521,7 @@ public sealed partial class Batch {
             Check(SameScale(sheetScaleActual,sc),"drawing_sheet_scale","图纸比例与请求不一致");
             Check((spAfter[4]!=0)==firstAngle,"drawing_sheet_projection","投影法与请求不一致");
 
+            var checkedDimensions=VerifyDrawingDimensions(createdViews,placed,sheetW,sheetH);
             var exported=new List<D>();
             foreach(var fmt in formats){
                 string low=fmt.ToLowerInvariant();
@@ -522,13 +529,15 @@ public sealed partial class Batch {
                 C.Report("drawing_sheet.export",new{file=srcFile,format=low});
                 exported.Add(ExportDrawingFile(drwDoc,stem,ext,exportDir,copyDir,stripDxf));
             }
-            return new D{
+            var report=new D{
                 {"file",srcFile},{"config",cfg},{"sheet_mm",new[]{Math.Round(sheetWmm,1),Math.Round(sheetHmm,1)}},
                 {"scale",sc},{"sheet_scale_actual",sheetScaleActual},{"first_angle",firstAngle},{"font",font},
                 {"partial_views",viewReports.Where(v=>v.S("sheet_location")=="partial").Select(v=>v.S("name")).ToArray()},
                 {"views",viewReports},{"auto_dimensions",insertedDims},{"bom",bomReport},{"notes",noteCount},
                 {"files",exported}
             };
+            if(marks.Length>0)report["dimensions"]=checkedDimensions;
+            return report;
         }finally{
             if(drwDoc!=null){
                 try{string t=drwDoc.GetTitle();drwDoc=null;Sw.CloseDoc(t);}catch{}

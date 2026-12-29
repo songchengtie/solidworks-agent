@@ -168,7 +168,7 @@ class Job:
 
     def drawing_sheet(self, file: str, template: str | Path, *, config: str = '',
                       sheet_scale='auto', first_angle: bool = True, font: str = '仿宋',
-                      views=(), auto_dimensions: bool | None = None, bom: dict | None = None,
+                      views=(), auto_dimensions: bool | None = None, dimensions=None, bom: dict | None = None,
                       notes=(), formats=('slddrw', 'pdf'), out_dir: str | Path = '',
                       rebuild: str = 'auto', strip_dxf_watermark: bool = True) -> Job:
         values: dict[str, Any] = dict(
@@ -180,6 +180,8 @@ class Job:
             values['views'] = list(views)
         if auto_dimensions is not None:
             values['auto_dimensions'] = auto_dimensions
+        if dimensions is not None:
+            values['dimensions'] = list(dimensions)
         if bom is not None:
             values['bom'] = dict(bom)
         if notes:

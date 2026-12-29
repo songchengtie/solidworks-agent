@@ -232,6 +232,8 @@ namespace SwJob.Tools
                     if (spec.V("auto_dimensions") != null) step["auto_dimensions"] = spec.B("auto_dimensions");
                     if (spec.V("bom") != null) step["bom"] = spec.Obj("bom");
                     CopyArrays(spec, step, "views", "notes");
+                    // Forward empty requests too so plan validation cannot fall back to model import.
+                    if (spec.ContainsKey("dimensions")) step["dimensions"] = spec.Arr("dimensions");
                 }
                 else
                 {

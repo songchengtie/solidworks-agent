@@ -2,6 +2,12 @@
 
 [中文首页](README.md) · [使用指南](README.zh-CN.md) · [所有发行版](https://github.com/songchengtie/solidworks-agent/releases)
 
+## [v1.4.0](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.4.0) · 2026-12-30
+
+- `drawing_sheet` 新增可选的 `dimensions`。用 [孔组标注](docs/hole-chains.md) 在矩形板视图上分边标出一到两组孔的定位、孔距、孔径和沉头。原有任务的模型尺寸导入方式保持不变。
+- 新尺寸关联到零件投影边。导出前重建，核对所属视图、名义值、上下偏差和悬空状态。未指定的偏差不自动填值，首段的定位偏差不沿孔距累加。
+- 孔排与尺寸线布置改编自 solidworks-drawing-skill，见 [MIT 声明](docs/third-party/hole-chains-MIT.txt)。
+
 ## [v1.3.1](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.3.1) · 2026-12-28
 
 - 修复多件装配全部固定、零配合仍能通过验收的问题。新建装配时，所有实例必须通过配合连通。可固定基准件，也可保留转动或滑动自由度。
@@ -43,6 +49,12 @@
 ---
 
 ## Technical notes in English
+
+## [v1.4.0](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.4.0) · 2026-12-30
+
+- Added optional `dimensions` to `drawing_sheet`. [Plan hole dimensions](docs/hole-chains.md#english) for one or two rectangular patterns, including offsets, pitches, diameters and countersinks. Existing jobs keep their model import behavior.
+- Native dimensions attach to projected part edges. The export checks each rebuilt dimension for view ownership, nominal value, deviations and dangling references. Unspecified deviations stay unset. An offset tolerance is never copied to each pitch.
+- Adapted hole rows and dimension placement from solidworks-drawing-skill. See the [MIT notice](docs/third-party/hole-chains-MIT.txt).
 
 ## [v1.3.1](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.3.1) · 2026-12-28
 
