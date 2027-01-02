@@ -2,6 +2,10 @@
 
 [中文首页](README.md) · [使用指南](README.zh-CN.md) · [所有发行版](https://github.com/songchengtie/solidworks-agent/releases)
 
+## 尚未发布
+
+- 若 SOLIDWORKS 启动时的工作目录已失效，作业会在切换目录前停止，报告 `initial_working_directory_unavailable`。在 SOLIDWORKS 中打开有效目录下的文件后重试。执行后无法恢复原目录时，`working_directory_restore_failed` 会保留已完成的复开检查，作业仍需复核。
+
 ## [v1.4.0](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.4.0) · 2026-12-30
 
 - `drawing_sheet` 新增可选的 `dimensions`。用 [孔组标注](docs/hole-chains.md) 在矩形板视图上分边标出一到两组孔的定位、孔距、孔径和沉头。原有任务的模型尺寸导入方式保持不变。
@@ -49,6 +53,10 @@
 ---
 
 ## Technical notes in English
+
+## Unreleased
+
+- If the initial SOLIDWORKS folder is unavailable, the job stops before switching directories with `initial_working_directory_unavailable`. Open a file in a valid folder in SOLIDWORKS and retry. If restoration fails after the task, `working_directory_restore_failed` preserves completed reopen checks and keeps the job under review.
 
 ## [v1.4.0](https://github.com/songchengtie/solidworks-agent/releases/tag/v1.4.0) · 2026-12-30
 
