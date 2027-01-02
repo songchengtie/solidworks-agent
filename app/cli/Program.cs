@@ -211,7 +211,7 @@ static partial class Program {
                 if(File.Exists(Path.Combine(errScope,"last-operation.json")))s["last_operation"]=Read(Path.Combine(errScope,"last-operation.json"));
                 File.WriteAllText(Path.Combine(dir,"error.txt"),e.ToString(),Utf);
                 string result=e is JobError j&&j.Code=="cancelled"?"cancelled":"failed";
-                if(host!=null&&((string)host.Summary.V("exit","")!="clean"||host.Summary.ContainsKey("cleanup_error")||e is COMException||e is JobError x&&x.Code=="abnormal_exit"))result="needs_review";
+                if(host!=null&&((string)host.Summary.V("exit","")!="clean"||host.Summary.ContainsKey("cleanup_error")||e is COMException||e is JobError x&&Host.IsSessionError(x)))result="needs_review";
                 if(s.B("saved")||s.ContainsKey("reopen_session"))result="needs_review";
                 var fb=Util.FeedbackHint(p.Id,result,s["error"] as D);
                 if(fb!=null){

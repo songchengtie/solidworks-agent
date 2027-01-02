@@ -80,9 +80,9 @@ static partial class Program {
         var host=new Host(path,request,trace);
         JobError exitFailure=null;
         try{host.Execute();}
-        catch(JobError ex)when(ex.Code=="abnormal_exit"&&host.Summary.S("task")=="completed"&&
+        catch(JobError ex)when(Host.IsSessionError(ex)&&host.Summary.S("task")=="completed"&&
             host.Summary.I("doc_count",-1)==0&&host.Summary.B("exit_signalled")){
-            // Keep the separate geometry verdict. A late process fault still fails the job.
+            // Preserve completed geometry checks, but keep the job under review for session failures.
             exitFailure=ex;
         }
         finally{state["reopen_session"]=host.Summary;}

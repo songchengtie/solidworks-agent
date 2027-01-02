@@ -127,6 +127,27 @@ internal sealed partial class Host {
         frameManaged=false;
         Check(Summary.B("frame_restored"),"frame_mode","当前自动化窗口状态未恢复");
     }
+    const string InitialDirectoryUnavailable="initial_working_directory_unavailable";
+    const string DirectoryRestoreFailed="working_directory_restore_failed";
+    internal static bool IsSessionError(JobError error)=>
+        error.Code=="abnormal_exit" || error.Code==InitialDirectoryUnavailable || error.Code==DirectoryRestoreFailed;
+
+    // Store availability only. The user's last folder can contain private project names.
+    static bool CanSwitchDirectory(D session,string initial){
+        bool available=Directory.Exists(initial);
+        session["cwd_initial_exists"]=available;
+        return available;
+    }
+    static void CheckSessionEnd(D session){
+        // A process or event-log failure takes priority even when a folder is also unavailable.
+        Check(session.S("exit")=="clean" && session.V("fault_events") is List<object> faults &&
+              faults.Count==0 && session.S("event_check")=="read",
+              "abnormal_exit","SW 退出异常，请核对 session.json 和独立复开结果");
+        Check(session.B("cwd_initial_exists"),InitialDirectoryUnavailable,
+              "SW 启动时的工作目录不存在或不可访问，任务未执行。请在 SolidWorks 中打开有效目录下的文件后重试。");
+        Check(session.B("cwd_restored"),DirectoryRestoreFailed,
+              "SW 未能恢复原工作目录。请检查该目录是否仍可访问，并核对 session.json。");
+    }
     void RunSession(){
         var clock=Stopwatch.StartNew();
         Check(Env("SWJOB_OFFLINE_ONLY")!="1","offline","当前进程禁止启动 SW");
@@ -178,12 +199,14 @@ internal sealed partial class Host {
             IsolateAddin();
             HideFrame();
             C.Report("startup.directory");
-            Check(sw.SetCurrentWorkingDirectory(C.Work),"working_directory","无法进入任务副本目录");
-            Summary["task"]="running";
-            C.Report("ready",Summary);state("running",Summary);
-            var t=Stopwatch.StartNew();
-            if(C.Engine=="direct") Direct(); else Plugin();
-            Summary["task_ms"]=t.ElapsedMilliseconds;Summary["task"]="completed";
+            if(CanSwitchDirectory(Summary,cwd)){
+                Check(sw.SetCurrentWorkingDirectory(C.Work),"working_directory","无法进入任务副本目录");
+                Summary["task"]="running";
+                C.Report("ready",Summary);state("running",Summary);
+                var t=Stopwatch.StartNew();
+                if(C.Engine=="direct") Direct(); else Plugin();
+                Summary["task_ms"]=t.ElapsedMilliseconds;Summary["task"]="completed";
+            }
         }catch(Exception e){
             fail=e;Summary["task_error"]=Err(e);
             string last=Path.Combine(attempt,"progress.json");
@@ -210,7 +233,7 @@ internal sealed partial class Host {
             }
         }
         if(fail!=null)throw fail;
-        Check((string)Summary["exit"]=="clean" && ((List<object>)Summary["fault_events"]).Count==0 && Summary.S("event_check")=="read" && Summary.B("cwd_restored"),"abnormal_exit","SW 退出异常，请核对 session.json 和独立复开结果");
+        CheckSessionEnd(Summary);
     }
     [MethodImpl(MethodImplOptions.NoInlining)]
     void Direct(){
